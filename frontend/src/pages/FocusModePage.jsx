@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { getUserSkills, completeFocusSession, cancelFocusSession } from '../api/focusApi';
+import PostSessionModal from '../components/PostSessionModal';
 
-export default function FocusModePage({ user }) {
+export default function FocusModePage({ user, onNavigateToCommunity }) {
   const [skills, setSkills] = useState([]);
   const [selectedSkillId, setSelectedSkillId] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(25);
@@ -168,14 +169,16 @@ export default function FocusModePage({ user }) {
 
         {/* Reward Summary */}
         {reward && (
-          <div style={styles.rewardBox}>
-            <h3 style={{ margin: '0 0 0.4rem', color: '#34d399' }}>
-              {reward.leveledUp ? `LEVEL UP! ${reward.skillName} is now Lv. ${reward.newLevel}!` : 'Session Complete!'}
-            </h3>
-            <p style={{ margin: 0, fontSize: '0.95rem' }}>
-              Earned <strong>+{reward.earnedExp} EXP</strong> in {reward.skillName} ({reward.newCurrentExp}/{reward.expToNextLevel} EXP)
-            </p>
-          </div>
+          <PostSessionModal
+            user={user}
+            reward={reward}
+            onClose={() => setReward(null)}
+            onPostSuccess={() => {
+              setReward(null);
+              fetchSkills();
+              onNavigateToCommunity();
+            }}
+          />
         )}
       </div>
     </div>
