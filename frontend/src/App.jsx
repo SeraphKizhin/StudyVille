@@ -1,19 +1,36 @@
-import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { useState } from 'react';
+import LoginPage from './pages/LoginPage';
 
 function App() {
-  const [status, setStatus] = useState('Connecting...');
+  const [user, setUser] = useState(() => {
+    const saved = localStorage.getItem('studyville_user');
+    return saved ? JSON.parse(saved) : null;
+  });
 
-  useEffect(() => {
-    axios.get('http://localhost:8080/api/health')
-      .then(res => setStatus(res.data))
-      .catch(() => setStatus('Failed to connect to backend'));
-  }, []);
+  const handleAuthSuccess = (userData) => {
+    localStorage.setItem('studyville_user', JSON.stringify(userData));
+    setUser(userData);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('studyville_user');
+    setUser(null);
+  };
+
+  if (!user) {
+    return <LoginPage onAuthSuccess={handleAuthSuccess} />;
+  }
 
   return (
-    <div style={{ padding: '2rem', fontFamily: 'sans-serif' }}>
-      <h1>StudyVille</h1>
-      <p>Backend Status: <strong>{status}</strong></p>
+    <div style={{ minHeight: '100vh', backgroundColor: '#12121a', color: '#f3f4f6', padding: '2rem', fontFamily: 'sans-serif' }}>
+      <h1>Welcome to StudyVille, {user.username}!</h1>
+      <p>User ID: {user.userId}</p>
+      <button
+        onClick={handleLogout}
+        style={{ padding: '0.5rem 1rem', borderRadius: '6px', border: 'none', backgroundColor: '#ef4444', color: '#fff', cursor: 'pointer' }}
+      >
+        Logout
+      </button>
     </div>
   );
 }
