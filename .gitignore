@@ -1,0 +1,17 @@
+# IntelliJ / IDE
+.idea/
+*.iml
+
+# Spring Boot (Maven)
+backend/target/
+backend/.mvn/
+
+# React (Vite)
+frontend/node_modules/
+frontend/dist/
+
+# Environment / Secrets (optional, if you move passwords to .env later)
+.env
+
+# Spring Boot local secrets
+backend/src/main/resources/application.properties
