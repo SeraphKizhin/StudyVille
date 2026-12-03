@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getUserSkills, completeFocusSession, cancelFocusSession } from '../api/focusApi';
 import PostSessionModal from '../components/PostSessionModal';
+import SpotifyWidget from '../components/SpotifyWidget';
 
 export default function FocusModePage({ user, onNavigateToCommunity }) {
   const [skills, setSkills] = useState([]);
@@ -166,6 +167,8 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
 
         {/* Status / Cancel Message */}
         {statusMessage && <div style={styles.warning}>{statusMessage}</div>}
+
+        <SpotifyWidget isRunning="{isRunning}"/>
 
         {/* Reward Summary */}
         {reward && (

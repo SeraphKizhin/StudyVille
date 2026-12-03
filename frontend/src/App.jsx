@@ -3,6 +3,7 @@ import LoginPage from './pages/LoginPage';
 import FocusModePage from './pages/FocusModePage';
 import CommunityBoardPage from './pages/CommunityBoardPage';
 import VirtualWorldPage from './pages/VirtualWorldPage';
+import ProfilePage from './pages/ProfilePage';
 
 function App() {
   const [user, setUser] = useState(() => {
@@ -60,6 +61,15 @@ function App() {
           >
             World & Wardrobe
           </button>
+          <button
+            onClick={() => setActiveTab('profile')}
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 'bold',
+              color: activeTab === 'profile' ? '#a78bfa' : '#9ca3af'
+            }}
+          >
+            Profile
+          </button>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -80,6 +90,7 @@ function App() {
         <CommunityBoardPage user={user} />
       )}
       {activeTab === 'world' && <VirtualWorldPage user={user} />}
+      {activeTab === 'profile' && <ProfilePage user={user} />}
     </div>
   );
 }
