@@ -26,73 +26,124 @@ function App() {
     return <LoginPage onAuthSuccess={handleAuthSuccess} />;
   }
 
+  const navItems = [
+    { id: 'focus', label: 'Focus Sessions' },
+    { id: 'community', label: 'Discover' },
+    { id: 'profile', label: 'Profile' },
+    { id: 'world', label: 'Avatar' }
+  ];
+
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#12121a', color: '#f3f4f6', fontFamily: 'sans-serif' }}>
-      <nav style={{
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        padding: '1rem 2rem', backgroundColor: '#1e1e2e', borderBottom: '1px solid #2a2a3c'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <h2 style={{ margin: 0, color: '#a78bfa' }}>StudyVille</h2>
-          <button
-            onClick={() => setActiveTab('focus')}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 'bold',
-              color: activeTab === 'focus' ? '#a78bfa' : '#9ca3af'
-            }}
-          >
-            Focus Mode
-          </button>
-          <button
-            onClick={() => setActiveTab('community')}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 'bold',
-              color: activeTab === 'community' ? '#a78bfa' : '#9ca3af'
-            }}
-          >
-            Community Board
-          </button>
-          <button
-            onClick={() => setActiveTab('world')}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 'bold',
-              color: activeTab === 'world' ? '#a78bfa' : '#9ca3af'
-            }}
-          >
-            World & Wardrobe
-          </button>
-          <button
-            onClick={() => setActiveTab('profile')}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 'bold',
-              color: activeTab === 'profile' ? '#a78bfa' : '#9ca3af'
-            }}
-          >
-            Profile
-          </button>
+    <div style={styles.shell}>
+      {/* Left Sidebar */}
+      <aside style={styles.sidebar}>
+        <div>
+          <div style={styles.brand}>STUDYVILLE</div>
+          <nav style={styles.navList}>
+            {navItems.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  style={{
+                    ...styles.navItem,
+                    backgroundColor: isActive ? '#cccccc' : 'transparent',
+                    borderLeft: isActive ? '4px solid #facc15' : '4px solid transparent',
+                    fontWeight: isActive ? '600' : '400'
+                  }}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <span>Villager: <strong>{user.username}</strong></span>
-          <button
-            onClick={handleLogout}
-            style={{ padding: '0.4rem 0.9rem', borderRadius: '6px', border: 'none', backgroundColor: '#ef4444', color: '#fff', cursor: 'pointer' }}
-          >
-            Logout
+        {/* Bottom Settings / Logout */}
+        <div style={styles.sidebarFooter}>
+          <div style={styles.userTag}>@{user.username}</div>
+          <button onClick={handleLogout} style={styles.settingsBtn}>
+            Settings / Logout
           </button>
         </div>
-      </nav>
+      </aside>
 
-      {activeTab === 'focus' && (
-        <FocusModePage user={user} onNavigateToCommunity={() => setActiveTab('community')} />
-      )}
-      {activeTab === 'community' && (
-        <CommunityBoardPage user={user} />
-      )}
-      {activeTab === 'world' && <VirtualWorldPage user={user} />}
-      {activeTab === 'profile' && <ProfilePage user={user} />}
+      {/* Main Content Area */}
+      <main style={styles.main}>
+        {activeTab === 'focus' && (
+          <FocusModePage user={user} onNavigateToCommunity={() => setActiveTab('community')} />
+        )}
+        {activeTab === 'community' && <CommunityBoardPage user={user} />}
+        {activeTab === 'profile' && <ProfilePage user={user} />}
+        {activeTab === 'world' && <VirtualWorldPage user={user} />}
+      </main>
     </div>
   );
 }
+
+const styles = {
+  shell: {
+    display: 'flex',
+    minHeight: '100vh',
+    backgroundColor: '#ffffff',
+    color: '#374151',
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+  },
+  sidebar: {
+    width: '220px',
+    flexShrink: 0,
+    backgroundColor: '#f7f7f7',
+    borderRight: '1px solid #e5e7eb',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'space-between'
+  },
+  brand: {
+    padding: '1rem 1.25rem',
+    fontSize: '0.95rem',
+    fontWeight: '600',
+    letterSpacing: '0.5px',
+    color: '#374151',
+    borderBottom: '1px solid #e5e7eb'
+  },
+  navList: {
+    display: 'flex',
+    flexDirection: 'column',
+    paddingTop: '0.25rem'
+  },
+  navItem: {
+    width: '100%',
+    textAlign: 'left',
+    padding: '0.75rem 1.25rem',
+    border: 'none',
+    cursor: 'pointer',
+    fontSize: '0.92rem',
+    color: '#374151',
+    transition: 'background-color 0.15s ease'
+  },
+  sidebarFooter: {
+    borderTop: '1px solid #e5e7eb',
+    padding: '0.75rem 1.25rem'
+  },
+  userTag: {
+    fontSize: '0.78rem',
+    color: '#6b7280',
+    marginBottom: '0.35rem'
+  },
+  settingsBtn: {
+    background: 'none',
+    border: 'none',
+    padding: 0,
+    color: '#374151',
+    fontSize: '0.9rem',
+    cursor: 'pointer'
+  },
+  main: {
+    flex: 1,
+    overflowY: 'auto',
+    backgroundColor: '#ffffff'
+  }
+};
 
 export default App;
