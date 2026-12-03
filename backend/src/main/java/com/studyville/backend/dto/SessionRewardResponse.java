@@ -13,4 +13,5 @@ public class SessionRewardResponse {
     private int newCurrentExp;
     private int expToNextLevel;
     private boolean leveledUp;
+    private InventoryItemResponse droppedItem;
 }
