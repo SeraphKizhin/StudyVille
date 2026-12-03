@@ -46,6 +46,23 @@ export default function PostSessionModal({ user, reward, onClose, onPostSuccess 
           Share a photo of your notes/work or a quick summary to the Community Board.
         </p>
 
+        {reward.droppedItem && (
+          <div style={{
+            backgroundColor: '#2e2347', border: '1px solid #a78bfa', borderRadius: '10px',
+            padding: '0.75rem', marginBottom: '1rem', textAlign: 'center'
+          }}>
+            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#c4b5fd', letterSpacing: '1px' }}>
+              New Cosmetic Unlocked! ({reward.droppedItem.rarity})
+            </div>
+            <div style={{ fontSize: '1.8rem', margin: '0.25rem 0' }}>
+              {reward.droppedItem.imageAssetPath}
+            </div>
+            <div style={{ fontWeight: 'bold', color: '#f9e2af' }}>
+              {reward.droppedItem.itemName} <span style={{ color: '#9ca3af', fontWeight: 'normal' }}>• {reward.droppedItem.itemCategory}</span>
+            </div>
+          </div>
+        )}
+
         {error && <div style={styles.error}>{error}</div>}
 
         <form onSubmit={handleSubmit} style={styles.form}>

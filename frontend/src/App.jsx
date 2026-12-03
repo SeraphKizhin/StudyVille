@@ -2,6 +2,7 @@ import { useState } from 'react';
 import LoginPage from './pages/LoginPage';
 import FocusModePage from './pages/FocusModePage';
 import CommunityBoardPage from './pages/CommunityBoardPage';
+import VirtualWorldPage from './pages/VirtualWorldPage';
 
 function App() {
   const [user, setUser] = useState(() => {
@@ -50,6 +51,15 @@ function App() {
           >
             Community Board
           </button>
+          <button
+            onClick={() => setActiveTab('world')}
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 'bold',
+              color: activeTab === 'world' ? '#a78bfa' : '#9ca3af'
+            }}
+          >
+            World & Wardrobe
+          </button>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -69,6 +79,7 @@ function App() {
       {activeTab === 'community' && (
         <CommunityBoardPage user={user} />
       )}
+      {activeTab === 'world' && <VirtualWorldPage user={user} />}
     </div>
   );
 }
