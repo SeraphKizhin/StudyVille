@@ -6,4 +6,5 @@ import java.util.List;
 
 public interface FocusSessionRepository extends JpaRepository<FocusSession, Long> {
     List<FocusSession> findByUser_UserIdOrderByStartTimeDesc(Long userId);
+    List<FocusSession> findByUser_UserIdAndStatus(Long userId, String status);
 }

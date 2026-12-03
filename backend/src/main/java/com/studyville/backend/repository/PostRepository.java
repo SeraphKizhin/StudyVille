@@ -7,4 +7,5 @@ import java.util.List;
 public interface PostRepository extends JpaRepository<Post, Long> {
     List<Post> findAllByOrderByCreatedAtDesc();
     boolean existsByFocusSession_SessionId(Long sessionId);
+    List<Post> findByUser_UserIdOrderByCreatedAtDesc(Long userId);
 }
