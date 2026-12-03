@@ -1,5 +1,6 @@
 package com.studyville.backend.service;
 
+import com.studyville.backend.dto.InventoryItemResponse;
 import com.studyville.backend.dto.SessionRequest;
 import com.studyville.backend.dto.SessionRewardResponse;
 import com.studyville.backend.dto.SkillStatResponse;
@@ -26,6 +27,7 @@ public class FocusSessionService {
     private final SkillRepository skillRepository;
     private final UserSkillStatRepository userSkillStatRepository;
     private final FocusSessionRepository focusSessionRepository;
+    private final VirtualWorldService virtualWorldService;
 
     private int getExpThreshold(int level) {
         return level * 100;
@@ -83,6 +85,9 @@ public class FocusSessionService {
 
         boolean leveledUp = stat.getCurrentLevel() > oldLevel;
 
+        InventoryItemResponse droppedItem = virtualWorldService.rollAndGrantCosmetic(user, savedSession);
+        virtualWorldService.logSessionActivity(user, skill.getSkillName(), request.getDurationMinutes());
+
         return new SessionRewardResponse(
                 savedSession.getSessionId(),
                 skill.getSkillName(),
@@ -90,7 +95,8 @@ public class FocusSessionService {
                 stat.getCurrentLevel(),
                 stat.getCurrentExp(),
                 getExpThreshold(stat.getCurrentLevel()),
-                leveledUp
+                leveledUp,
+                droppedItem
         );
     }
 
