@@ -91,7 +91,7 @@ const styles = {
     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
   },
   sidebar: {
-    width: '220px',
+    width: '350px',
     flexShrink: 0,
     backgroundColor: '#f7f7f7',
     borderRight: '1px solid #e5e7eb',
@@ -124,7 +124,7 @@ const styles = {
   },
   sidebarFooter: {
     borderTop: '1px solid #e5e7eb',
-    padding: '0.75rem 1.25rem'
+    padding: '1rem 1.25rem 1.25rem'
   },
   userTag: {
     fontSize: '0.78rem',

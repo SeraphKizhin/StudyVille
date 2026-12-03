@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getUserSkills, completeFocusSession, cancelFocusSession } from '../api/focusApi';
+import { getUserProfile } from '../api/profileApi';
 import PostSessionModal from '../components/PostSessionModal';
 import SpotifyWidget from '../components/SpotifyWidget';
 
@@ -7,25 +8,34 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
   const [skills, setSkills] = useState([]);
   const [selectedSkillId, setSelectedSkillId] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(25);
+  const [totalDurationSeconds, setTotalDurationSeconds] = useState(25 * 60);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [isRunning, setIsRunning] = useState(false);
+  const [showSessionControls, setShowSessionControls] = useState(false);
   const [reward, setReward] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
+  const [totalFocusMinutes, setTotalFocusMinutes] = useState(0);
+  const [streakCount, setStreakCount] = useState(0);
 
-  const fetchSkills = async () => {
+  const loadDashboardData = async () => {
     try {
-      const res = await getUserSkills(user.userId);
-      setSkills(res.data);
-      if (res.data.length > 0 && !selectedSkillId) {
-        setSelectedSkillId(res.data[0].skillId);
+      const [skillsRes, profileRes] = await Promise.all([
+        getUserSkills(user.userId),
+        getUserProfile(user.userId)
+      ]);
+      setSkills(skillsRes.data);
+      if (skillsRes.data.length > 0 && !selectedSkillId) {
+        setSelectedSkillId(skillsRes.data[0].skillId);
       }
+      setTotalFocusMinutes(profileRes.data.totalFocusMinutes || 0);
+      setStreakCount(profileRes.data.totalSessionsCompleted || 0);
     } catch (err) {
-      console.error('Failed to load skills:', err);
+      console.error('Failed to load focus dashboard:', err);
     }
   };
 
   useEffect(() => {
-    fetchSkills();
+    loadDashboardData();
   }, [user.userId]);
 
   useEffect(() => {
@@ -43,22 +53,13 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
     return () => clearInterval(timer);
   }, [isRunning, secondsLeft]);
 
-  const handleSelectDuration = (mins) => {
-    if (isRunning) return;
-    setDurationMinutes(mins);
-    setSecondsLeft(mins * 60);
-    setReward(null);
-    setStatusMessage('');
-  };
-
   const handleStart = (customSeconds = null) => {
+    const secs = customSeconds !== null ? customSeconds : durationMinutes * 60;
     setReward(null);
     setStatusMessage('');
-    if (customSeconds !== null) {
-      setSecondsLeft(customSeconds);
-    } else {
-      setSecondsLeft(durationMinutes * 60);
-    }
+    setTotalDurationSeconds(secs);
+    setSecondsLeft(secs);
+    setShowSessionControls(false);
     setIsRunning(true);
   };
 
@@ -67,8 +68,8 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
     try {
       const res = await completeFocusSession(user.userId, Number(selectedSkillId), durationMinutes);
       setReward(res.data);
-      await fetchSkills();
-    } catch (err) {
+      await loadDashboardData();
+    } catch {
       setStatusMessage('Error saving session rewards.');
     }
   };
@@ -79,7 +80,7 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
     try {
       await cancelFocusSession(user.userId, Number(selectedSkillId), durationMinutes);
       setStatusMessage('Session abandoned. Potential EXP forfeited.');
-    } catch (err) {
+    } catch {
       setStatusMessage('Session cancelled.');
     }
   };
@@ -90,144 +91,433 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
+  const formatTotalHours = (mins) => {
+    if (mins < 60) return `${mins} mins`;
+    const hrs = (mins / 60).toFixed(1).replace(/\.0$/, '');
+    return `${hrs} ${hrs === '1' ? 'hour' : 'hours'}`;
+  };
+
   const activeSkill = skills.find((s) => s.skillId === Number(selectedSkillId));
-  const expProgressPercent = activeSkill
-    ? Math.min(100, Math.round((activeSkill.currentExp / activeSkill.expToNextLevel) * 100))
-    : 0;
+  const actionProgressPercent = isRunning
+    ? Math.min(100, Math.round(((totalDurationSeconds - secondsLeft) / totalDurationSeconds) * 100))
+    : 50; // Idle cozy bar state
 
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        {/* Skill Selector Dropdown */}
-        <label style={styles.label}>Active Skill</label>
-        <select
-          value={selectedSkillId}
-          onChange={(e) => setSelectedSkillId(e.target.value)}
-          disabled={isRunning}
-          style={styles.select}
-        >
-          {skills.map((s) => (
-            <option key={s.skillId} value={s.skillId}>
-              {s.skillName} — Lv. {s.currentLevel} ({s.currentExp}/{s.expToNextLevel} EXP)
-            </option>
-          ))}
-        </select>
+    <div style={styles.page}>
+      <div style={styles.column}>
+        {/* 1. Art Banner Card */}
+        <div style={styles.card}>
+          <div style={styles.cardHeader}>Art by StudyVille</div>
+          <div style={styles.artBody}>
+            <div style={styles.scenicWrapper}>
+              <svg viewBox="0 0 800 180" preserveAspectRatio="xMidYMid slice" style={styles.scenicSvg}>
+                <defs>
+                  <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#bae6fd" />
+                    <stop offset="100%" stopColor="#f0f9ff" />
+                  </linearGradient>
+                </defs>
+                <rect width="800" height="180" fill="url(#skyGrad)" />
+                {/* Clouds */}
+                <g fill="#ffffff" opacity="0.95">
+                  <ellipse cx="90" cy="45" rx="22" ry="11" />
+                  <ellipse cx="105" cy="40" rx="16" ry="12" />
+                  <ellipse cx="280" cy="42" rx="26" ry="12" />
+                  <ellipse cx="298" cy="36" rx="18" ry="13" />
+                  <ellipse cx="430" cy="46" rx="34" ry="15" />
+                  <ellipse cx="450" cy="35" rx="22" ry="16" />
+                  <ellipse cx="620" cy="44" rx="20" ry="10" />
+                  <ellipse cx="760" cy="42" rx="24" ry="12" />
+                </g>
+                {/* Back Hills */}
+                <path d="M0,150 Q120,105 240,140 T480,130 T720,145 L800,140 L800,180 L0,180 Z" fill="#bef264" />
+                {/* Front Hills */}
+                <path d="M0,155 Q70,100 140,150 T280,135 T440,155 T600,130 T760,140 L800,150 L800,180 L0,180 Z" fill="#84a900" />
+              </svg>
 
-        {/* Active Skill EXP Bar */}
-        {activeSkill && (
-          <div style={styles.progressWrapper}>
-            <div style={styles.progressTrack}>
-              <div style={{ ...styles.progressFill, width: `${expProgressPercent}%` }} />
-            </div>
-            <span style={styles.progressText}>
-              Lv. {activeSkill.currentLevel} • {activeSkill.currentExp} / {activeSkill.expToNextLevel} EXP
-            </span>
-          </div>
-        )}
-
-        {/* Timer Display */}
-        <div style={styles.timerDisplay}>{formatTime(secondsLeft)}</div>
-        <p style={styles.expPreview}>+{durationMinutes * 10} EXP on finish</p>
-
-        {/* Duration Presets */}
-        {!isRunning && (
-          <div style={styles.presets}>
-            {[15, 25, 45, 60].map((mins) => (
+              {/* Bottom-right Play/Action Icon */}
               <button
-                key={mins}
-                onClick={() => handleSelectDuration(mins)}
-                style={{
-                  ...styles.presetBtn,
-                  backgroundColor: durationMinutes === mins ? '#7c3aed' : '#2a2a3c'
-                }}
+                type="button"
+                onClick={() => (isRunning ? handleGiveUp() : setShowSessionControls((p) => !p))}
+                title={isRunning ? 'Stop Session' : 'Quick Start Session'}
+                style={styles.artPlayBtn}
               >
-                {mins}m
+                {isRunning ? '■' : '↻'}
               </button>
-            ))}
+            </div>
           </div>
-        )}
-
-        {/* Action Buttons */}
-        <div style={styles.actions}>
-          {!isRunning ? (
-            <>
-              <button onClick={() => handleStart()} style={styles.startBtn}>
-                Start Focus
-              </button>
-              <button onClick={() => handleStart(5)} style={styles.demoBtn} title="Runs a 5-second countdown for testing">
-                5s Demo
-              </button>
-            </>
-          ) : (
-            <button onClick={handleGiveUp} style={styles.giveUpBtn}>
-              Give Up (Forfeit EXP)
-            </button>
-          )}
         </div>
 
-        {/* Status / Cancel Message */}
-        {statusMessage && <div style={styles.warning}>{statusMessage}</div>}
+        {/* 2. Current Action Card */}
+        <div style={styles.card}>
+          <div style={styles.cardHeader}>Current Action</div>
+          <div style={styles.actionBody}>
+            <div style={styles.actionText}>
+              {isRunning
+                ? `Focusing on ${activeSkill?.skillName || 'Skill'}.... (${formatTime(secondsLeft)})`
+                : 'Walking through the forest....'}
+            </div>
+            <div style={styles.progressTrack}>
+              <div style={{ ...styles.progressFill, width: `${actionProgressPercent}%` }} />
+            </div>
+            {statusMessage && <div style={styles.warningText}>{statusMessage}</div>}
+          </div>
+        </div>
 
-        <SpotifyWidget isRunning="{isRunning}"/>
+        {/* 3. Middle Row: Stats (Left) + Spotify (Right) */}
+        <div style={styles.middleGrid}>
+          {/* Stats Card */}
+          <div style={styles.card}>
+            <div style={styles.cardHeader}>Stats</div>
+            <div style={styles.statsBody}>
+              <div style={styles.statsGrid}>
+                {skills.map((skill) => {
+                  const pct = Math.min(100, Math.round((skill.currentExp / skill.expToNextLevel) * 100));
+                  const isSelected = Number(selectedSkillId) === skill.skillId;
+                  return (
+                    <div
+                      key={skill.skillId}
+                      onClick={() => !isRunning && setSelectedSkillId(skill.skillId)}
+                      title="Click to select this skill for your next session"
+                      style={{
+                        ...styles.statRow,
+                        backgroundColor: isSelected ? '#fef9c3' : 'transparent',
+                        cursor: isRunning ? 'default' : 'pointer'
+                      }}
+                    >
+                      <span style={styles.skillName}>{skill.skillName}</span>
+                      <div style={styles.miniTrack}>
+                        <div style={{ ...styles.miniFill, width: `${Math.max(pct, 6)}%` }} />
+                      </div>
+                      <span style={styles.lvlText}>Lvl {skill.currentLevel}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
 
-        {/* Reward Summary */}
-        {reward && (
-          <PostSessionModal
-            user={user}
-            reward={reward}
-            onClose={() => setReward(null)}
-            onPostSuccess={() => {
-              setReward(null);
-              fetchSkills();
-              onNavigateToCommunity();
-            }}
-          />
+          {/* Spotify Card */}
+          <div style={styles.card}>
+            <div style={styles.cardHeader}>Spotify</div>
+            <div style={{ padding: '0.75rem' }}>
+              <SpotifyWidget isRunning={isRunning} />
+            </div>
+          </div>
+        </div>
+
+        {/* 4. Start Session Bar */}
+        {!isRunning ? (
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowSessionControls((prev) => !prev)}
+              style={styles.startBarBtn}
+            >
+              Start Session {activeSkill ? `(${activeSkill.skillName} • ${durationMinutes}m)` : ''}
+            </button>
+
+            {showSessionControls && (
+              <div style={styles.sessionDrawer}>
+                <div style={styles.drawerRow}>
+                  <span style={{ fontSize: '0.85rem', color: '#4b5563', fontWeight: '600' }}>Duration:</span>
+                  {[15, 25, 45, 60].map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => setDurationMinutes(mins)}
+                      style={{
+                        ...styles.presetPill,
+                        backgroundColor: durationMinutes === mins ? '#facc15' : '#ffffff',
+                        fontWeight: durationMinutes === mins ? '700' : '500'
+                      }}
+                    >
+                      {mins}m
+                    </button>
+                  ))}
+                </div>
+                <div style={styles.drawerRow}>
+                  <button type="button" onClick={() => handleStart()} style={styles.confirmStartBtn}>
+                    Begin Focus (+{durationMinutes * 10} EXP)
+                  </button>
+                  <button type="button" onClick={() => handleStart(5)} style={styles.demoBtn}>
+                    5s Demo
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <button type="button" onClick={handleGiveUp} style={styles.giveUpBarBtn}>
+            Give Up (Forfeit EXP)
+          </button>
         )}
+
+        {/* 5. Bottom Row: Total Time Spent + Streak */}
+        <div style={styles.bottomGrid}>
+          <div style={styles.card}>
+            <div style={styles.cardHeader}>Total Time Spent</div>
+            <div style={styles.bigMetricBody}>
+              <span style={styles.bigMetricText}>{formatTotalHours(totalFocusMinutes)}</span>
+            </div>
+          </div>
+
+          <div style={styles.card}>
+            <div style={styles.cardHeader}>Streak</div>
+            <div style={styles.bigMetricBody}>
+              <span style={styles.bigMetricText}>{streakCount} 🔥</span>
+            </div>
+          </div>
+        </div>
       </div>
+
+      {/* Post-Session Proof & Loot Modal */}
+      {reward && (
+        <PostSessionModal
+          user={user}
+          reward={reward}
+          onClose={() => setReward(null)}
+          onPostSuccess={() => {
+            setReward(null);
+            loadDashboardData();
+            onNavigateToCommunity();
+          }}
+        />
+      )}
     </div>
   );
 }
 
 const styles = {
-  container: { display: 'flex', justifyContent: 'center', padding: '2rem 1rem' },
+  // Full-height white canvas that centers the invisible framing card
+  page: {
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    width: '100%',
+    minHeight: '100vh',
+    padding: '1.25rem 2rem 2rem'
+  },
+  // Invisible framing card matching the mockup's centered column width
+  column: {
+    width: '100%',
+    maxWidth: '950px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.85rem'
+  },
   card: {
-    width: '100%', maxWidth: '460px', padding: '2rem', borderRadius: '16px',
-    backgroundColor: '#1e1e2e', boxShadow: '0 8px 24px rgba(0,0,0,0.4)', textAlign: 'center'
+    backgroundColor: '#f7f7f7',
+    border: '1px solid #e5e7eb',
+    borderRadius: '12px',
+    overflow: 'hidden',
+    display: 'flex',
+    flexDirection: 'column'
   },
-  label: { display: 'block', textAlign: 'left', fontSize: '0.85rem', color: '#9ca3af', marginBottom: '0.4rem' },
-  select: {
-    width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #374151',
-    backgroundColor: '#12121a', color: '#fff', fontSize: '1rem', marginBottom: '0.75rem'
+  cardHeader: {
+    backgroundColor: '#eeeeee',
+    padding: '0.45rem 1rem',
+    textAlign: 'center',
+    fontSize: '0.88rem',
+    fontWeight: '500',
+    color: '#374151',
+    borderBottom: '1px solid #e5e7eb'
   },
-  progressWrapper: { marginBottom: '1.5rem' },
-  progressTrack: { width: '100%', height: '8px', backgroundColor: '#12121a', borderRadius: '999px', overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: '#a78bfa', transition: 'width 0.3s ease' },
-  progressText: { display: 'block', marginTop: '0.35rem', fontSize: '0.8rem', color: '#9ca3af' },
-  timerDisplay: { fontSize: '4.5rem', fontWeight: 'bold', letterSpacing: '2px', margin: '0.5rem 0' },
-  expPreview: { color: '#a78bfa', fontWeight: 'bold', margin: '0 0 1.5rem' },
-  presets: { display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '1.5rem' },
-  presetBtn: {
-    padding: '0.5rem 0.9rem', borderRadius: '8px', border: 'none', color: '#fff', cursor: 'pointer', fontWeight: 'bold'
+  artBody: {
+    padding: '0.65rem 1.15rem'
   },
-  actions: { display: 'flex', justifyContent: 'center', gap: '0.75rem' },
-  startBtn: {
-    padding: '0.8rem 1.8rem', borderRadius: '10px', border: 'none', backgroundColor: '#7c3aed',
-    color: '#fff', fontSize: '1rem', fontWeight: 'bold', cursor: 'pointer'
+  scenicWrapper: {
+    position: 'relative',
+    width: '100%',
+    height: '185px',
+    borderRadius: '10px',
+    overflow: 'hidden'
+  },
+  scenicSvg: {
+    width: '100%',
+    height: '100%',
+    display: 'block'
+  },
+  artPlayBtn: {
+    position: 'absolute',
+    right: '10px',
+    bottom: '8px',
+    width: '32px',
+    height: '32px',
+    borderRadius: '50%',
+    border: '2px solid #111827',
+    backgroundColor: 'rgba(255,255,255,0.75)',
+    color: '#111827',
+    fontSize: '0.95rem',
+    fontWeight: 'bold',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  actionBody: {
+    padding: '0.65rem 1.25rem 0.9rem',
+    textAlign: 'center'
+  },
+  actionText: {
+    fontFamily: 'Georgia, "Times New Roman", serif',
+    fontSize: '0.95rem',
+    color: '#374151',
+    marginBottom: '0.55rem'
+  },
+  progressTrack: {
+    width: '100%',
+    height: '13px',
+    backgroundColor: '#f3f4f6',
+    border: '1px solid #d1d5db',
+    borderRadius: '999px',
+    overflow: 'hidden'
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: '#fcd34d',
+    borderRadius: '999px',
+    transition: 'width 0.4s ease'
+  },
+  warningText: {
+    marginTop: '0.45rem',
+    fontSize: '0.82rem',
+    color: '#dc2626'
+  },
+  middleGrid: {
+    display: 'grid',
+    gridTemplateColumns: '1.9fr 1fr',
+    gap: '0.85rem',
+    alignItems: 'stretch',
+    minHeight: '260px'
+  },
+  statsBody: {
+    flex: 1,
+    padding: '0.85rem 1rem',
+    display: 'flex',
+    alignItems: 'flex-start'
+  },
+  statsGrid: {
+    width: '100%',
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: '0.55rem 1rem'
+  },
+  statRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.45rem',
+    padding: '0.3rem 0.4rem',
+    borderRadius: '6px',
+    transition: 'background-color 0.15s ease'
+  },
+  skillName: {
+    fontSize: '0.88rem',
+    color: '#374151',
+    minWidth: '58px'
+  },
+  miniTrack: {
+    flex: 1,
+    height: '10px',
+    backgroundColor: '#f3f4f6',
+    border: '1px solid #d1d5db',
+    borderRadius: '999px',
+    overflow: 'hidden'
+  },
+  miniFill: {
+    height: '100%',
+    backgroundColor: '#fcd34d',
+    borderRadius: '999px'
+  },
+  lvlText: {
+    fontSize: '0.78rem',
+    color: '#4b5563',
+    minWidth: '32px',
+    textAlign: 'right'
+  },
+  startBarBtn: {
+    width: '100%',
+    padding: '0.65rem 1rem',
+    borderRadius: '10px',
+    border: '1px solid #e5e7eb',
+    backgroundColor: '#f3f4f6',
+    color: '#111827',
+    fontSize: '0.98rem',
+    fontWeight: '600',
+    cursor: 'pointer'
+  },
+  giveUpBarBtn: {
+    width: '100%',
+    padding: '0.65rem 1rem',
+    borderRadius: '10px',
+    border: '1px solid #fca5a5',
+    backgroundColor: '#fee2e2',
+    color: '#b91c1c',
+    fontSize: '0.98rem',
+    fontWeight: '600',
+    cursor: 'pointer'
+  },
+  sessionDrawer: {
+    marginTop: '0.5rem',
+    padding: '0.75rem 1rem',
+    backgroundColor: '#f9fafb',
+    border: '1px solid #e5e7eb',
+    borderRadius: '10px',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '0.5rem'
+  },
+  drawerRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.45rem'
+  },
+  presetPill: {
+    padding: '0.35rem 0.7rem',
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    color: '#1f2937',
+    fontSize: '0.82rem',
+    cursor: 'pointer'
+  },
+  confirmStartBtn: {
+    padding: '0.4rem 0.95rem',
+    borderRadius: '6px',
+    border: 'none',
+    backgroundColor: '#facc15',
+    color: '#111827',
+    fontWeight: '700',
+    fontSize: '0.84rem',
+    cursor: 'pointer'
   },
   demoBtn: {
-    padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid #4b5563', backgroundColor: 'transparent',
-    color: '#d1d5db', fontSize: '0.9rem', cursor: 'pointer'
+    padding: '0.4rem 0.8rem',
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    backgroundColor: '#ffffff',
+    color: '#374151',
+    fontSize: '0.82rem',
+    cursor: 'pointer'
   },
-  giveUpBtn: {
-    padding: '0.8rem 1.5rem', borderRadius: '10px', border: 'none', backgroundColor: '#dc2626',
-    color: '#fff', fontSize: '1rem', fontWeight: 'bold', cursor: 'pointer'
+  // Slightly inset horizontally just like the bottom two cards in StudyVille.png
+  bottomGrid: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: '1rem',
+    padding: '0 0.75rem'
   },
-  warning: {
-    marginTop: '1.25rem', padding: '0.75rem', borderRadius: '8px',
-    backgroundColor: '#451a1a', color: '#fca5a5', fontSize: '0.9rem'
+  bigMetricBody: {
+    padding: '2.35rem 1.25rem',
+    textAlign: 'center',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center'
   },
-  rewardBox: {
-    marginTop: '1.25rem', padding: '1rem', borderRadius: '10px',
-    backgroundColor: '#064e3b', color: '#ecfdf5', border: '1px solid #10b981'
+  bigMetricText: {
+    fontSize: '2.85rem',
+    fontWeight: '400',
+    color: '#374151'
   }
 };
