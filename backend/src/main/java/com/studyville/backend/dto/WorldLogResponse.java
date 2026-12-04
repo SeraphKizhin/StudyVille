@@ -9,5 +9,6 @@ import java.time.LocalDateTime;
 public class WorldLogResponse {
     private Long logId;
     private String logText;
+    private boolean notable;
     private LocalDateTime generatedAt;
 }

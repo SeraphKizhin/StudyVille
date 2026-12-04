@@ -348,7 +348,7 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
                 title={showLogbook ? 'Back to Focus Dashboard' : 'Open Logbook'}
                 style={{
                   ...styles.artPlayBtn,
-                  backgroundColor: showLogbook ? '#fef08a' : 'rgba(255,255,255,0.8)'
+                  backgroundColor: showLogbook ? '#fef08a' : 'rgba(255,255,255,0.85)'
                 }}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111827" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -370,8 +370,9 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
                 onClick={() => setNotableOnly((prev) => !prev)}
                 style={{
                   ...styles.notableBtn,
-                  backgroundColor: notableOnly ? '#fef08a' : '#ffffff',
-                  borderColor: notableOnly ? '#eab308' : '#e5e7eb',
+                  backgroundColor: notableOnly ? 'var(--accent)' : 'var(--bg-input)',
+                  color: notableOnly ? 'var(--accent-text)' : 'var(--text-secondary)',
+                  borderColor: notableOnly ? 'var(--accent-hover)' : 'var(--border-strong)',
                   fontWeight: notableOnly ? '600' : '500'
                 }}
               >
@@ -457,7 +458,7 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
                           title="Click to select this skill for your next session"
                           style={{
                             ...styles.statRow,
-                            backgroundColor: isSelected ? '#fef9c3' : 'transparent',
+                            backgroundColor: isSelected ? 'var(--bg-selected)' : 'transparent',
                             cursor: 'pointer'
                           }}
                         >
@@ -480,7 +481,7 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
                   {/* Circular Tick-Mark Clock */}
                   <div style={styles.clockContainer}>
                     <svg viewBox="0 0 200 200" style={styles.clockSvg}>
-                      <circle cx="100" cy="100" r="92" fill="none" stroke="#111827" strokeWidth="2.5" />
+                      <circle cx="100" cy="100" r="92" fill="none" stroke="var(--text-primary)" strokeWidth="2.5" />
                       {Array.from({ length: 60 }).map((_, i) => {
                         const angle = i * 6;
                         const isCardinal = i % 15 === 0;
@@ -489,7 +490,7 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
                             <polygon
                               key={i}
                               points="100,12 96,20 104,20"
-                              fill="#111827"
+                              fill="var(--text-primary)"
                               transform={`rotate(${angle} 100 100)`}
                             />
                           );
@@ -501,7 +502,7 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
                             y1="12"
                             x2="100"
                             y2={i % 5 === 0 ? '18' : '16'}
-                            stroke="#111827"
+                            stroke="var(--text-primary)"
                             strokeWidth={i % 5 === 0 ? '2' : '1.2'}
                             transform={`rotate(${angle} 100 100)`}
                           />
@@ -580,21 +581,25 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
                   <div style={styles.sessionDrawer}>
                     <div style={styles.drawerTop}>
                       <div style={styles.drawerRow}>
-                        <span style={{ fontSize: '0.85rem', color: '#4b5563', fontWeight: '600' }}>Duration:</span>
-                        {[15, 25, 30, 45, 60].map((mins) => (
-                          <button
-                            key={mins}
-                            type="button"
-                            onClick={() => handleSelectPreset(mins)}
-                            style={{
-                              ...styles.presetPill,
-                              backgroundColor: durationMinutes === mins && !customMinutes ? '#facc15' : '#ffffff',
-                              fontWeight: durationMinutes === mins && !customMinutes ? '700' : '500'
-                            }}
-                          >
-                            {mins}m
-                          </button>
-                        ))}
+                        <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: '600' }}>Duration:</span>
+                        {[15, 25, 30, 45, 60].map((mins) => {
+                          const active = durationMinutes === mins && !customMinutes;
+                          return (
+                            <button
+                              key={mins}
+                              type="button"
+                              onClick={() => handleSelectPreset(mins)}
+                              style={{
+                                ...styles.presetPill,
+                                backgroundColor: active ? 'var(--accent)' : 'var(--bg-input)',
+                                color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                                fontWeight: active ? '700' : '500'
+                              }}
+                            >
+                              {mins}m
+                            </button>
+                          );
+                        })}
                         <div style={styles.customInputWrap}>
                           <input
                             type="number"
@@ -605,7 +610,7 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
                             placeholder="Custom"
                             style={styles.customInput}
                           />
-                          <span style={{ fontSize: '0.8rem', color: '#6b7280' }}>min</span>
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>min</span>
                         </div>
                       </div>
 
@@ -692,7 +697,7 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
                         <span
                           style={{
                             textDecoration: task.done ? 'line-through' : 'none',
-                            color: task.done ? '#9ca3af' : '#374151'
+                            color: task.done ? 'var(--text-muted)' : 'var(--text-secondary)'
                           }}
                         >
                           {task.text}
@@ -749,21 +754,21 @@ const styles = {
     gap: '1rem'
   },
   card: {
-    backgroundColor: '#f7f7f7',
-    border: '1px solid #e5e7eb',
+    backgroundColor: 'var(--bg-card)',
+    border: '1px solid var(--border-color)',
     borderRadius: '12px',
     overflow: 'hidden',
     display: 'flex',
     flexDirection: 'column'
   },
   cardHeader: {
-    backgroundColor: '#eeeeee',
+    backgroundColor: 'var(--bg-card-header)',
     padding: '0.5rem 1rem',
     textAlign: 'center',
     fontSize: '0.94rem',
     fontWeight: '500',
-    color: '#374151',
-    borderBottom: '1px solid #e5e7eb'
+    color: 'var(--text-primary)',
+    borderBottom: '1px solid var(--border-color)'
   },
   artBody: {
     padding: '0.65rem 1.15rem'
@@ -788,7 +793,6 @@ const styles = {
     height: '32px',
     borderRadius: '50%',
     border: '2px solid #111827',
-    backgroundColor: 'rgba(255,255,255,0.8)',
     color: '#111827',
     fontSize: '0.95rem',
     fontWeight: 'bold',
@@ -799,13 +803,13 @@ const styles = {
   },
   logbookHeader: {
     position: 'relative',
-    backgroundColor: '#eeeeee',
+    backgroundColor: 'var(--bg-card-header)',
     padding: '0.55rem 1rem',
     textAlign: 'center',
     fontSize: '0.94rem',
     fontWeight: '500',
-    color: '#374151',
-    borderBottom: '1px solid #e5e7eb',
+    color: 'var(--text-primary)',
+    borderBottom: '1px solid var(--border-color)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center'
@@ -815,9 +819,8 @@ const styles = {
     left: '12px',
     padding: '0.2rem 0.65rem',
     borderRadius: '999px',
-    border: '1px solid #e5e7eb',
+    border: '1px solid var(--border-strong)',
     fontSize: '0.78rem',
-    color: '#374151',
     cursor: 'pointer',
     transition: 'all 0.15s ease'
   },
@@ -826,11 +829,11 @@ const styles = {
     right: '12px',
     padding: '0.2rem 0.65rem',
     borderRadius: '999px',
-    border: '1px solid #d1d5db',
-    backgroundColor: '#ffffff',
+    border: '1px solid var(--border-strong)',
+    backgroundColor: 'var(--bg-input)',
     fontSize: '0.78rem',
     fontWeight: '500',
-    color: '#374151',
+    color: 'var(--text-secondary)',
     cursor: 'pointer'
   },
   logbookBody: {
@@ -846,10 +849,10 @@ const styles = {
     gap: '1.5rem',
     fontSize: '0.92rem',
     lineHeight: 1.45,
-    color: '#374151'
+    color: 'var(--text-secondary)'
   },
   logTime: {
-    color: '#4b5563',
+    color: 'var(--text-muted)',
     fontVariantNumeric: 'tabular-nums',
     minWidth: '46px',
     flexShrink: 0
@@ -859,7 +862,7 @@ const styles = {
     textAlign: 'left'
   },
   logEmpty: {
-    color: '#9ca3af',
+    color: 'var(--text-muted)',
     fontSize: '0.9rem',
     textAlign: 'center',
     marginTop: '2rem'
@@ -871,14 +874,14 @@ const styles = {
   actionText: {
     fontFamily: 'Georgia, "Times New Roman", serif',
     fontSize: '0.95rem',
-    color: '#374151',
+    color: 'var(--text-secondary)',
     marginBottom: '0.55rem'
   },
   progressTrack: {
     width: '100%',
     height: '13px',
-    backgroundColor: '#f3f4f6',
-    border: '1px solid #d1d5db',
+    backgroundColor: 'var(--bg-subtle)',
+    border: '1px solid var(--border-strong)',
     borderRadius: '999px',
     overflow: 'hidden'
   },
@@ -891,7 +894,7 @@ const styles = {
   warningText: {
     marginTop: '0.45rem',
     fontSize: '0.82rem',
-    color: '#dc2626'
+    color: 'var(--danger)'
   },
   middleGrid: {
     display: 'grid',
@@ -922,14 +925,14 @@ const styles = {
   },
   skillName: {
     fontSize: '0.88rem',
-    color: '#374151',
+    color: 'var(--text-primary)',
     minWidth: '64px'
   },
   miniTrack: {
     flex: 1,
     height: '10px',
-    backgroundColor: '#f3f4f6',
-    border: '1px solid #d1d5db',
+    backgroundColor: 'var(--bg-subtle)',
+    border: '1px solid var(--border-strong)',
     borderRadius: '999px',
     overflow: 'hidden'
   },
@@ -940,7 +943,7 @@ const styles = {
   },
   lvlText: {
     fontSize: '0.78rem',
-    color: '#4b5563',
+    color: 'var(--text-muted)',
     minWidth: '32px',
     textAlign: 'right'
   },
@@ -970,7 +973,7 @@ const styles = {
   clockTimeText: {
     fontSize: '2rem',
     fontWeight: '400',
-    color: '#374151',
+    color: 'var(--text-primary)',
     letterSpacing: '0.5px'
   },
   focusControls: {
@@ -988,15 +991,15 @@ const styles = {
     padding: 0,
     cursor: 'pointer',
     fontSize: '0.95rem',
-    color: '#4b5563',
+    color: 'var(--text-secondary)',
     fontWeight: '500'
   },
   controlCircleIcon: {
     width: '36px',
     height: '36px',
     borderRadius: '50%',
-    backgroundColor: '#b5b5b5',
-    color: '#ffffff',
+    backgroundColor: 'var(--text-muted)',
+    color: 'var(--bg-page)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1005,23 +1008,23 @@ const styles = {
   skipBreakBtn: {
     padding: '0.35rem 0.75rem',
     borderRadius: '6px',
-    border: '1px solid #d1d5db',
-    backgroundColor: '#ffffff',
-    color: '#374151',
+    border: '1px solid var(--border-strong)',
+    backgroundColor: 'var(--bg-input)',
+    color: 'var(--text-primary)',
     fontSize: '0.82rem',
     fontWeight: '600',
     cursor: 'pointer'
   },
   upNextText: {
     fontSize: '0.88rem',
-    color: '#4b5563',
+    color: 'var(--text-muted)',
     marginTop: '0.15rem'
   },
   subtleGiveUpBtn: {
     background: 'none',
     border: 'none',
     padding: 0,
-    color: '#dc2626',
+    color: 'var(--danger)',
     fontSize: '0.8rem',
     cursor: 'pointer',
     textDecoration: 'underline'
@@ -1030,9 +1033,9 @@ const styles = {
     width: '100%',
     padding: '0.65rem 1rem',
     borderRadius: '10px',
-    border: '1px solid #e5e7eb',
-    backgroundColor: '#f3f4f6',
-    color: '#111827',
+    border: '1px solid var(--border-color)',
+    backgroundColor: 'var(--bg-subtle)',
+    color: 'var(--text-primary)',
     fontSize: '0.98rem',
     fontWeight: '600',
     cursor: 'pointer'
@@ -1040,8 +1043,8 @@ const styles = {
   sessionDrawer: {
     marginTop: '0.5rem',
     padding: '0.85rem 1rem',
-    backgroundColor: '#f9fafb',
-    border: '1px solid #e5e7eb',
+    backgroundColor: 'var(--bg-card)',
+    border: '1px solid var(--border-color)',
     borderRadius: '10px',
     display: 'flex',
     flexDirection: 'column',
@@ -1063,8 +1066,7 @@ const styles = {
   presetPill: {
     padding: '0.35rem 0.7rem',
     borderRadius: '6px',
-    border: '1px solid #d1d5db',
-    color: '#1f2937',
+    border: '1px solid var(--border-strong)',
     fontSize: '0.82rem',
     cursor: 'pointer'
   },
@@ -1078,17 +1080,17 @@ const styles = {
     width: '72px',
     padding: '0.35rem 0.5rem',
     borderRadius: '6px',
-    border: '1px solid #d1d5db',
-    backgroundColor: '#ffffff',
-    color: '#111827',
+    border: '1px solid var(--border-strong)',
+    backgroundColor: 'var(--bg-input)',
+    color: 'var(--text-primary)',
     fontSize: '0.82rem'
   },
   confirmStartBtn: {
     padding: '0.4rem 0.95rem',
     borderRadius: '6px',
     border: 'none',
-    backgroundColor: '#facc15',
-    color: '#111827',
+    backgroundColor: 'var(--accent)',
+    color: 'var(--accent-text)',
     fontWeight: '700',
     fontSize: '0.84rem',
     cursor: 'pointer'
@@ -1096,9 +1098,9 @@ const styles = {
   demoBtn: {
     padding: '0.4rem 0.8rem',
     borderRadius: '6px',
-    border: '1px solid #d1d5db',
-    backgroundColor: '#ffffff',
-    color: '#374151',
+    border: '1px solid var(--border-strong)',
+    backgroundColor: 'var(--bg-input)',
+    color: 'var(--text-secondary)',
     fontSize: '0.82rem',
     cursor: 'pointer'
   },
@@ -1109,9 +1111,9 @@ const styles = {
     flexWrap: 'wrap',
     gap: '0.5rem',
     paddingTop: '0.5rem',
-    borderTop: '1px solid #e5e7eb',
+    borderTop: '1px solid var(--border-color)',
     fontSize: '0.82rem',
-    color: '#4b5563'
+    color: 'var(--text-secondary)'
   },
   skipLabel: {
     display: 'flex',
@@ -1121,7 +1123,7 @@ const styles = {
     fontWeight: '500'
   },
   breakPreviewText: {
-    color: '#6b7280'
+    color: 'var(--text-muted)'
   },
   bottomGrid: {
     display: 'grid',
@@ -1139,7 +1141,7 @@ const styles = {
   bigMetricText: {
     fontSize: '2.85rem',
     fontWeight: '400',
-    color: '#374151'
+    color: 'var(--text-primary)'
   },
   tasksBody: {
     padding: '1rem 1.25rem',
@@ -1157,7 +1159,7 @@ const styles = {
     width: '18px',
     height: '18px',
     borderRadius: '3px',
-    backgroundColor: '#cccccc',
+    backgroundColor: 'var(--border-strong)',
     flexShrink: 0
   },
   addTaskInput: {
@@ -1165,15 +1167,15 @@ const styles = {
     border: 'none',
     backgroundColor: 'transparent',
     fontSize: '0.92rem',
-    color: '#374151',
+    color: 'var(--text-primary)',
     outline: 'none'
   },
   addTaskBtn: {
     padding: '0.3rem 0.7rem',
     borderRadius: '6px',
     border: 'none',
-    backgroundColor: '#facc15',
-    color: '#111827',
+    backgroundColor: 'var(--accent)',
+    color: 'var(--accent-text)',
     fontSize: '0.8rem',
     fontWeight: '600',
     cursor: 'pointer'
@@ -1205,7 +1207,7 @@ const styles = {
   deleteTaskBtn: {
     background: 'none',
     border: 'none',
-    color: '#9ca3af',
+    color: 'var(--text-muted)',
     fontSize: '1.1rem',
     cursor: 'pointer',
     padding: '0 0.25rem'

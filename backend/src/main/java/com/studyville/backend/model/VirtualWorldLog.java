@@ -24,4 +24,7 @@ public class VirtualWorldLog {
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime generatedAt = LocalDateTime.now();
+
+    @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+    private boolean notable = false;
 }

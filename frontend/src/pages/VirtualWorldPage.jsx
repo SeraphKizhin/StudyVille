@@ -8,9 +8,9 @@ import {
 
 const RARITY_COLORS = {
   Common: '#9ca3af',
-  Rare: '#60a5fa',
-  Epic: '#c084fc',
-  Legendary: '#fbbf24'
+  Rare: '#3b82f6',
+  Epic: '#a855f7',
+  Legendary: '#eab308'
 };
 
 export default function VirtualWorldPage({ user }) {
@@ -69,11 +69,11 @@ export default function VirtualWorldPage({ user }) {
 
   const formatTimestamp = (iso) => {
     const d = new Date(iso);
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
   };
 
   if (loading) {
-    return <p style={{ textAlign: 'center', padding: '2rem', color: '#9ca3af' }}>Entering StudyVille...</p>;
+    return <p style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Entering StudyVille...</p>;
   }
 
   return (
@@ -81,153 +81,244 @@ export default function VirtualWorldPage({ user }) {
       {/* Top Row: Avatar Room + Passive Virtual World Log */}
       <div style={styles.topGrid}>
         {/* Avatar Room Card */}
-        <div style={styles.avatarCard}>
-          <h3 style={styles.cardTitle}>@{user.username}'s Cottage</h3>
-          <div style={styles.avatarStage}>
-            <div style={styles.hatSlot}>{equippedHat ? equippedHat.imageAssetPath : '·'}</div>
-            <div style={styles.avatarBody}>🧑‍💻</div>
-            <div style={styles.gearRow}>
-              <span title="Outfit">{equippedOutfit ? equippedOutfit.imageAssetPath : '👕'}</span>
-              <span title="Accessory">{equippedAccessory ? equippedAccessory.imageAssetPath : '✨'}</span>
+        <div style={styles.card}>
+          <div style={styles.cardHeader}>@{user.username}'s Cottage</div>
+          <div style={styles.avatarBody}>
+            <div style={styles.avatarStage}>
+              <div style={styles.hatSlot}>{equippedHat ? equippedHat.imageAssetPath : '·'}</div>
+              <div style={styles.avatarBodyIcon}>🧑‍💻</div>
+              <div style={styles.gearRow}>
+                <span title="Outfit">{equippedOutfit ? equippedOutfit.imageAssetPath : '👕'}</span>
+                <span title="Accessory">{equippedAccessory ? equippedAccessory.imageAssetPath : '✨'}</span>
+              </div>
             </div>
-          </div>
-          <div style={styles.loadoutSummary}>
-            <div><strong>Hat:</strong> {equippedHat ? equippedHat.itemName : 'None'}</div>
-            <div><strong>Outfit:</strong> {equippedOutfit ? equippedOutfit.itemName : 'Default'}</div>
-            <div><strong>Accessory:</strong> {equippedAccessory ? equippedAccessory.itemName : 'None'}</div>
+            <div style={styles.loadoutSummary}>
+              <div><strong>Hat:</strong> {equippedHat ? equippedHat.itemName : 'None'}</div>
+              <div><strong>Outfit:</strong> {equippedOutfit ? equippedOutfit.itemName : 'Default'}</div>
+              <div><strong>Accessory:</strong> {equippedAccessory ? equippedAccessory.itemName : 'None'}</div>
+            </div>
           </div>
         </div>
 
-        {/* Passive Virtual World Log Terminal */}
-        <div style={styles.logCard}>
+        {/* Passive Virtual World Log */}
+        <div style={styles.card}>
           <div style={styles.logHeader}>
-            <h3 style={styles.cardTitle}>Virtual World Activity Log</h3>
+            <span>Virtual World Activity Log</span>
             <button onClick={handleCheckVillager} style={styles.checkBtn}>
-              Check on Villager
+              + Check Villager
             </button>
           </div>
-          <div style={styles.terminal}>
-            {logs.map((log) => (
-              <div key={log.logId} style={styles.logLine}>
-                <span style={styles.timestamp}>[{formatTimestamp(log.generatedAt)}]</span>{' '}
-                <span>{log.logText}</span>
-              </div>
-            ))}
+          <div style={styles.logBody}>
+            <div style={styles.terminal}>
+              {logs.map((log) => (
+                <div key={log.logId} style={styles.logLine}>
+                  <span style={styles.timestamp}>[{formatTimestamp(log.generatedAt)}]</span>{' '}
+                  <span>{log.logText}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
 
       {/* Bottom Section: Wardrobe Inventory */}
-      <div style={styles.wardrobeSection}>
+      <div style={styles.card}>
         <div style={styles.wardrobeHeader}>
-          <h3 style={{ margin: 0, color: '#a78bfa' }}>Avatar Wardrobe ({inventory.length} Unlocked)</h3>
+          <span>Avatar Wardrobe ({inventory.length} Unlocked)</span>
           <div style={styles.filterTabs}>
-            {['All', 'Hat', 'Outfit', 'Accessory'].map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setCategoryFilter(cat)}
-                style={{
-                  ...styles.filterBtn,
-                  backgroundColor: categoryFilter === cat ? '#7c3aed' : '#2a2a3c'
-                }}
-              >
-                {cat}
-              </button>
-            ))}
+            {['All', 'Hat', 'Outfit', 'Accessory'].map((cat) => {
+              const active = categoryFilter === cat;
+              return (
+                <button
+                  key={cat}
+                  onClick={() => setCategoryFilter(cat)}
+                  style={{
+                    ...styles.filterBtn,
+                    backgroundColor: active ? 'var(--accent)' : 'var(--bg-input)',
+                    color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                    fontWeight: active ? '600' : '500'
+                  }}
+                >
+                  {cat}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {filteredInventory.length === 0 ? (
-          <div style={styles.empty}>
-            No cosmetics unlocked here yet! Complete Focus Sessions to roll random loot drops.
-          </div>
-        ) : (
-          <div style={styles.itemGrid}>
-            {filteredInventory.map((item) => (
-              <div
-                key={item.inventoryId}
-                style={{
-                  ...styles.itemCard,
-                  borderColor: item.equipped ? '#34d399' : RARITY_COLORS[item.rarity] || '#374151'
-                }}
-              >
-                {item.equipped && <span style={styles.equippedBadge}>Equipped</span>}
-                <div style={styles.itemIcon}>{item.imageAssetPath}</div>
-                <div style={styles.itemName}>{item.itemName}</div>
-                <div style={{ fontSize: '0.78rem', color: RARITY_COLORS[item.rarity], marginBottom: '0.75rem' }}>
-                  {item.rarity} • {item.itemCategory}
-                </div>
-                <button
-                  onClick={() => handleToggleEquip(item.inventoryId)}
+        <div style={{ padding: '1.25rem' }}>
+          {filteredInventory.length === 0 ? (
+            <div style={styles.empty}>
+              No cosmetics unlocked here yet! Complete Focus Sessions to roll random loot drops.
+            </div>
+          ) : (
+            <div style={styles.itemGrid}>
+              {filteredInventory.map((item) => (
+                <div
+                  key={item.inventoryId}
                   style={{
-                    ...styles.equipBtn,
-                    backgroundColor: item.equipped ? '#374151' : '#7c3aed'
+                    ...styles.itemCard,
+                    borderColor: item.equipped ? 'var(--success)' : RARITY_COLORS[item.rarity] || 'var(--border-strong)'
                   }}
                 >
-                  {item.equipped ? 'Unequip' : 'Equip'}
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+                  {item.equipped && <span style={styles.equippedBadge}>Equipped</span>}
+                  <div style={styles.itemIcon}>{item.imageAssetPath}</div>
+                  <div style={styles.itemName}>{item.itemName}</div>
+                  <div style={{ fontSize: '0.78rem', color: RARITY_COLORS[item.rarity], fontWeight: '600', marginBottom: '0.75rem' }}>
+                    {item.rarity} • {item.itemCategory}
+                  </div>
+                  <button
+                    onClick={() => handleToggleEquip(item.inventoryId)}
+                    style={{
+                      ...styles.equipBtn,
+                      backgroundColor: item.equipped ? 'var(--bg-card-header)' : 'var(--accent)',
+                      color: item.equipped ? 'var(--text-primary)' : 'var(--accent-text)',
+                      border: item.equipped ? '1px solid var(--border-strong)' : 'none'
+                    }}
+                  >
+                    {item.equipped ? 'Unequip' : 'Equip'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
 const styles = {
-  container: { maxWidth: '1000px', margin: '0 auto', padding: '2rem 1rem' },
-  topGrid: { display: 'grid', gridTemplateColumns: '300px 1fr', gap: '1.25rem', marginBottom: '1.5rem' },
-  avatarCard: {
-    backgroundColor: '#1e1e2e', borderRadius: '14px', padding: '1.25rem',
-    display: 'flex', flexDirection: 'column', alignItems: 'center'
+  container: { maxWidth: '940px', margin: '0 auto', padding: '1.25rem 2rem 2rem', display: 'flex', flexDirection: 'column', gap: '1rem' },
+  topGrid: { display: 'grid', gridTemplateColumns: '290px 1fr', gap: '1rem' },
+  card: {
+    backgroundColor: 'var(--bg-card)',
+    border: '1px solid var(--border-color)',
+    borderRadius: '12px',
+    overflow: 'hidden',
+    display: 'flex',
+    flexDirection: 'column'
   },
-  cardTitle: { margin: '0 0 1rem', color: '#a78bfa', fontSize: '1.05rem' },
+  cardHeader: {
+    backgroundColor: 'var(--bg-card-header)',
+    padding: '0.5rem 1rem',
+    textAlign: 'center',
+    fontSize: '0.94rem',
+    fontWeight: '500',
+    color: 'var(--text-primary)',
+    borderBottom: '1px solid var(--border-color)'
+  },
+  avatarBody: {
+    padding: '1.1rem',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center'
+  },
   avatarStage: {
-    width: '100%', padding: '1.5rem 1rem', borderRadius: '12px', backgroundColor: '#12121a',
-    display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '1rem',
-    border: '1px solid #2a2a3c'
+    width: '100%',
+    padding: '1.4rem 1rem',
+    borderRadius: '10px',
+    backgroundColor: 'var(--bg-subtle)',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    marginBottom: '0.9rem',
+    border: '1px solid var(--border-color)'
   },
   hatSlot: { fontSize: '2.2rem', height: '2.5rem', lineHeight: 1 },
-  avatarBody: { fontSize: '3.5rem', lineHeight: 1.1 },
+  avatarBodyIcon: { fontSize: '3.5rem', lineHeight: 1.1 },
   gearRow: { display: 'flex', gap: '1rem', fontSize: '1.8rem', marginTop: '0.5rem' },
-  loadoutSummary: { width: '100%', fontSize: '0.85rem', color: '#d1d5db', lineHeight: 1.6 },
-  logCard: {
-    backgroundColor: '#1e1e2e', borderRadius: '14px', padding: '1.25rem',
-    display: 'flex', flexDirection: 'column'
+  loadoutSummary: { width: '100%', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6 },
+  logHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: '0.45rem 1rem',
+    backgroundColor: 'var(--bg-card-header)',
+    borderBottom: '1px solid var(--border-color)',
+    fontSize: '0.94rem',
+    fontWeight: '500',
+    color: 'var(--text-primary)'
   },
-  logHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' },
   checkBtn: {
-    padding: '0.45rem 0.9rem', borderRadius: '8px', border: 'none',
-    backgroundColor: '#7c3aed', color: '#fff', fontSize: '0.85rem', fontWeight: 'bold', cursor: 'pointer'
+    padding: '0.25rem 0.7rem',
+    borderRadius: '999px',
+    border: '1px solid var(--border-strong)',
+    backgroundColor: 'var(--bg-input)',
+    color: 'var(--text-primary)',
+    fontSize: '0.78rem',
+    fontWeight: '600',
+    cursor: 'pointer'
   },
+  logBody: { padding: '1rem', flex: 1, display: 'flex' },
   terminal: {
-    flex: 1, maxHeight: '260px', overflowY: 'auto', backgroundColor: '#0f0f17',
-    borderRadius: '10px', padding: '1rem', fontFamily: 'monospace', fontSize: '0.88rem',
-    border: '1px solid #2a2a3c', display: 'flex', flexDirection: 'column', gap: '0.6rem'
+    flex: 1,
+    maxHeight: '260px',
+    overflowY: 'auto',
+    backgroundColor: 'var(--bg-subtle)',
+    borderRadius: '10px',
+    padding: '0.9rem',
+    fontSize: '0.88rem',
+    border: '1px solid var(--border-color)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.6rem'
   },
-  logLine: { color: '#e5e7eb', lineHeight: 1.4 },
-  timestamp: { color: '#34d399', fontWeight: 'bold' },
-  wardrobeSection: { backgroundColor: '#1e1e2e', borderRadius: '14px', padding: '1.5rem' },
-  wardrobeHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' },
-  filterTabs: { display: 'flex', gap: '0.5rem' },
+  logLine: { color: 'var(--text-secondary)', lineHeight: 1.45 },
+  timestamp: { color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums', fontWeight: '600' },
+  wardrobeHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '0.5rem',
+    padding: '0.5rem 1rem',
+    backgroundColor: 'var(--bg-card-header)',
+    borderBottom: '1px solid var(--border-color)',
+    fontSize: '0.94rem',
+    fontWeight: '500',
+    color: 'var(--text-primary)'
+  },
+  filterTabs: { display: 'flex', gap: '0.4rem' },
   filterBtn: {
-    padding: '0.4rem 0.85rem', borderRadius: '8px', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '0.85rem'
+    padding: '0.25rem 0.7rem',
+    borderRadius: '999px',
+    border: '1px solid var(--border-strong)',
+    cursor: 'pointer',
+    fontSize: '0.8rem'
   },
-  empty: { textAlign: 'center', padding: '2rem', color: '#9ca3af' },
-  itemGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '1rem' },
+  empty: { textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' },
+  itemGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: '0.9rem' },
   itemCard: {
-    position: 'relative', backgroundColor: '#12121a', borderRadius: '12px', padding: '1rem',
-    border: '2px solid #374151', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center'
+    position: 'relative',
+    backgroundColor: 'var(--bg-subtle)',
+    borderRadius: '12px',
+    padding: '1rem',
+    border: '2px solid var(--border-strong)',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center'
   },
   equippedBadge: {
-    position: 'absolute', top: '8px', right: '8px', fontSize: '0.7rem', fontWeight: 'bold',
-    backgroundColor: '#065f46', color: '#34d399', padding: '0.15rem 0.45rem', borderRadius: '999px'
+    position: 'absolute',
+    top: '8px',
+    right: '8px',
+    fontSize: '0.7rem',
+    fontWeight: '700',
+    backgroundColor: 'var(--success-bg)',
+    color: 'var(--success)',
+    padding: '0.15rem 0.45rem',
+    borderRadius: '999px'
   },
   itemIcon: { fontSize: '2.5rem', margin: '0.5rem 0' },
-  itemName: { fontWeight: 'bold', color: '#f3f4f6', fontSize: '0.95rem', marginBottom: '0.2rem' },
+  itemName: { fontWeight: '600', color: 'var(--text-primary)', fontSize: '0.92rem', marginBottom: '0.2rem' },
   equipBtn: {
-    width: '100%', padding: '0.45rem', borderRadius: '8px', border: 'none',
-    color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.85rem'
+    width: '100%',
+    padding: '0.45rem',
+    borderRadius: '8px',
+    fontWeight: '600',
+    cursor: 'pointer',
+    fontSize: '0.84rem'
   }
 };

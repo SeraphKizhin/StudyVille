@@ -37,7 +37,9 @@ public class VirtualWorldController {
     }
 
     @PostMapping("/logs/{userId}/generate")
-    public ResponseEntity<WorldLogResponse> generateLog(@PathVariable Long userId) {
-        return ResponseEntity.ok(virtualWorldService.generatePassiveAmbientLog(userId));
-    }
+        public ResponseEntity<WorldLogResponse> generateLog(
+                @PathVariable Long userId,
+                @RequestParam(required = false) String skillName) {
+            return ResponseEntity.ok(virtualWorldService.pullRandomCatalogLog(userId, skillName));
+        }
 }

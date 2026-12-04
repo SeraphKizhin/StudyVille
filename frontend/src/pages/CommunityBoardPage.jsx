@@ -55,13 +55,15 @@ export default function CommunityBoardPage({ user }) {
   };
 
   if (loading) {
-    return <p style={{ textAlign: 'center', padding: '2rem', color: '#9ca3af' }}>Loading Community Board...</p>;
+    return <p style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Loading Community Board...</p>;
   }
 
   return (
     <div style={styles.container}>
-      <h2 style={styles.heading}>Community Board</h2>
-      <p style={styles.subheading}>See what fellow villagers have been working on.</p>
+      <div style={styles.headerBlock}>
+        <h2 style={styles.heading}>Discover</h2>
+        <p style={styles.subheading}>See what fellow villagers have been working on.</p>
+      </div>
 
       {posts.length === 0 ? (
         <div style={styles.empty}>
@@ -71,6 +73,13 @@ export default function CommunityBoardPage({ user }) {
         <div style={styles.masonry}>
           {posts.map((post) => (
             <div key={post.postId} style={styles.card}>
+              <div style={styles.cardTopBar}>
+                <span style={styles.username}>@{post.username}</span>
+                <span style={styles.skillBadge}>
+                  #{post.skillName} • {post.durationMinutes}m
+                </span>
+              </div>
+
               {post.imageUrl && (
                 <img
                   src={`http://localhost:8080${post.imageUrl}`}
@@ -80,13 +89,6 @@ export default function CommunityBoardPage({ user }) {
               )}
 
               <div style={styles.cardBody}>
-                <div style={styles.cardHeader}>
-                  <span style={styles.username}>@{post.username}</span>
-                  <span style={styles.skillBadge}>
-                    #{post.skillName} • {post.durationMinutes}m
-                  </span>
-                </div>
-
                 {post.contentText && <p style={styles.content}>{post.contentText}</p>}
 
                 {/* Like Button */}
@@ -95,7 +97,7 @@ export default function CommunityBoardPage({ user }) {
                     onClick={() => handleToggleLike(post.postId)}
                     style={{
                       ...styles.likeBtn,
-                      color: post.likedByCurrentUser ? '#f43f5e' : '#9ca3af'
+                      color: post.likedByCurrentUser ? '#f43f5e' : 'var(--text-muted)'
                     }}
                   >
                     {post.likedByCurrentUser ? '♥' : '♡'} {post.likeCount}
@@ -110,7 +112,7 @@ export default function CommunityBoardPage({ user }) {
                   <div style={styles.commentsList}>
                     {post.comments.map((c) => (
                       <div key={c.commentId} style={styles.commentItem}>
-                        <strong style={{ color: '#a78bfa' }}>@{c.username}: </strong>
+                        <strong style={{ color: 'var(--text-primary)' }}>@{c.username}: </strong>
                         <span>{c.commentText}</span>
                       </div>
                     ))}
@@ -140,54 +142,93 @@ export default function CommunityBoardPage({ user }) {
 }
 
 const styles = {
-  container: { maxWidth: '1000px', margin: '0 auto', padding: '2rem 1rem' },
-  heading: { margin: '0 0 0.25rem', color: '#a78bfa' },
-  subheading: { margin: '0 0 1.5rem', color: '#9ca3af', fontSize: '0.95rem' },
+  container: { maxWidth: '940px', margin: '0 auto', padding: '1.5rem 2rem 2rem' },
+  headerBlock: { marginBottom: '1.25rem' },
+  heading: { margin: '0 0 0.25rem', color: 'var(--text-primary)', fontSize: '1.35rem', fontWeight: '600' },
+  subheading: { margin: 0, color: 'var(--text-muted)', fontSize: '0.92rem' },
   empty: {
-    textAlign: 'center', padding: '3rem', backgroundColor: '#1e1e2e',
-    borderRadius: '12px', color: '#9ca3af'
+    textAlign: 'center',
+    padding: '3rem',
+    backgroundColor: 'var(--bg-card)',
+    border: '1px solid var(--border-color)',
+    borderRadius: '12px',
+    color: 'var(--text-muted)'
   },
   masonry: {
     columnCount: 2,
-    columnGap: '1.25rem'
+    columnGap: '1rem'
   },
   card: {
     breakInside: 'avoid',
-    marginBottom: '1.25rem',
-    backgroundColor: '#1e1e2e',
-    borderRadius: '14px',
+    marginBottom: '1rem',
+    backgroundColor: 'var(--bg-card)',
+    border: '1px solid var(--border-color)',
+    borderRadius: '12px',
     overflow: 'hidden',
-    boxShadow: '0 6px 18px rgba(0,0,0,0.35)'
+    boxShadow: 'var(--shadow-card)'
+  },
+  cardTopBar: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: '0.55rem 0.9rem',
+    backgroundColor: 'var(--bg-card-header)',
+    borderBottom: '1px solid var(--border-color)'
   },
   image: { width: '100%', display: 'block', maxHeight: '340px', objectFit: 'cover' },
-  cardBody: { padding: '1rem' },
-  cardHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' },
-  username: { fontWeight: 'bold', color: '#f3f4f6' },
+  cardBody: { padding: '0.9rem' },
+  username: { fontWeight: '600', color: 'var(--text-primary)', fontSize: '0.9rem' },
   skillBadge: {
-    fontSize: '0.78rem', padding: '0.2rem 0.6rem', borderRadius: '999px',
-    backgroundColor: '#2e2347', color: '#c4b5fd', fontWeight: 'bold'
+    fontSize: '0.76rem',
+    padding: '0.18rem 0.6rem',
+    borderRadius: '999px',
+    backgroundColor: 'var(--badge-bg)',
+    color: 'var(--badge-text)',
+    fontWeight: '600'
   },
-  content: { margin: '0 0 0.85rem', color: '#e5e7eb', lineHeight: 1.45, fontSize: '0.95rem' },
+  content: { margin: '0 0 0.85rem', color: 'var(--text-secondary)', lineHeight: 1.45, fontSize: '0.93rem' },
   actionsRow: {
-    display: 'flex', alignItems: 'center', gap: '1rem',
-    paddingTop: '0.5rem', borderTop: '1px solid #2a2a3c'
+    display: 'flex',
+    alignItems: 'center',
+    gap: '1rem',
+    paddingTop: '0.55rem',
+    borderTop: '1px solid var(--border-color)'
   },
   likeBtn: {
-    background: 'none', border: 'none', fontSize: '1rem',
-    cursor: 'pointer', padding: 0, fontWeight: 'bold'
+    background: 'none',
+    border: 'none',
+    fontSize: '1rem',
+    cursor: 'pointer',
+    padding: 0,
+    fontWeight: 'bold'
   },
-  commentCount: { fontSize: '0.85rem', color: '#9ca3af' },
+  commentCount: { fontSize: '0.84rem', color: 'var(--text-muted)' },
   commentsList: { marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' },
   commentItem: {
-    fontSize: '0.85rem', backgroundColor: '#12121a', padding: '0.45rem 0.65rem', borderRadius: '6px'
+    fontSize: '0.84rem',
+    backgroundColor: 'var(--bg-subtle)',
+    color: 'var(--text-secondary)',
+    padding: '0.45rem 0.65rem',
+    borderRadius: '6px'
   },
   commentForm: { display: 'flex', gap: '0.5rem', marginTop: '0.75rem' },
   commentInput: {
-    flex: 1, padding: '0.45rem 0.65rem', borderRadius: '6px', border: '1px solid #374151',
-    backgroundColor: '#12121a', color: '#fff', fontSize: '0.85rem'
+    flex: 1,
+    padding: '0.45rem 0.65rem',
+    borderRadius: '6px',
+    border: '1px solid var(--border-strong)',
+    backgroundColor: 'var(--bg-input)',
+    color: 'var(--text-primary)',
+    fontSize: '0.85rem'
   },
   commentBtn: {
-    padding: '0.45rem 0.8rem', borderRadius: '6px', border: 'none',
-    backgroundColor: '#7c3aed', color: '#fff', fontSize: '0.85rem', cursor: 'pointer'
+    padding: '0.45rem 0.85rem',
+    borderRadius: '6px',
+    border: 'none',
+    backgroundColor: 'var(--accent)',
+    color: 'var(--accent-text)',
+    fontWeight: '600',
+    fontSize: '0.84rem',
+    cursor: 'pointer'
   }
 };

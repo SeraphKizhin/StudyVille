@@ -22,6 +22,7 @@ public class VirtualWorldService {
     private final UserRepository userRepository;
     private final UserSkillStatRepository userSkillStatRepository;
     private final Random random = new Random();
+    private final LogEventCatalogRepository logEventCatalogRepository;
 
     @Transactional
     public InventoryItemResponse rollAndGrantCosmetic(User user, FocusSession session) {
@@ -78,7 +79,7 @@ public class VirtualWorldService {
         String actionText = newState
                 ? "Your villager put on the " + target.getItem().getItemName() + " " + target.getItem().getImageAssetPath() + " and admired their reflection."
                 : "Your villager neatly stored the " + target.getItem().getItemName() + " back in the wardrobe.";
-        saveLog(target.getUser(), actionText);
+        saveLog(target.getUser(), actionText, true);
 
         return getUserInventory(userId);
     }
@@ -94,56 +95,64 @@ public class VirtualWorldService {
             case "Gym" -> "Your villager trained at the village sparring grounds for " + durationMinutes + "m (+Gym).";
             default -> "Your villager stayed deeply focused on " + skillName + " for " + durationMinutes + "m.";
         };
-        saveLog(user, text);
+        saveLog(user, text, true);
     }
 
     @Transactional
-    public WorldLogResponse generatePassiveAmbientLog(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found."));
+        public WorldLogResponse pullRandomCatalogLog(Long userId, String activeSkillName) {
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found."));
 
-        UserSkillStat topStat = userSkillStatRepository.findByUser_UserId(userId).stream()
-                .max(Comparator.comparingInt(UserSkillStat::getCurrentLevel)
-                        .thenComparingInt(UserSkillStat::getCurrentExp))
-                .orElse(null);
+            UserSkillStat topStat = userSkillStatRepository.findByUser_UserId(userId).stream()
+                    .max(Comparator.comparingInt(UserSkillStat::getCurrentLevel)
+                            .thenComparingInt(UserSkillStat::getCurrentExp))
+                    .orElse(null);
 
-        List<UserInventory> equipped = userInventoryRepository.findByUser_UserIdAndIsEquippedTrue(userId);
-        String outfitMention = equipped.isEmpty()
-                ? ""
-                : " while wearing their " + equipped.get(random.nextInt(equipped.size())).getItem().getItemName();
+            String skillName = (activeSkillName != null && !activeSkillName.isBlank())
+                    ? activeSkillName
+                    : (topStat != null ? topStat.getSkill().getSkillName() : "General");
+            int level = topStat != null ? topStat.getCurrentLevel() : 1;
 
-        String text;
-        if (topStat == null || (topStat.getCurrentLevel() == 1 && topStat.getCurrentExp() == 0)) {
-            text = "Your villager unpacked their bags in StudyVille" + outfitMention + ", ready for their first focus session.";
-        } else {
-            String skill = topStat.getSkill().getSkillName();
-            int lv = topStat.getCurrentLevel();
-            String[] templates = {
-                    "Your villager (Lv. " + lv + " " + skill + ") organized their desk" + outfitMention + " and hummed a lo-fi tune.",
-                    "Neighbors in StudyVille admired your villager's Lv. " + lv + " " + skill + " dedication" + outfitMention + ".",
-                    "A gentle rain tapped on the window as your villager practiced " + skill + outfitMention + "."
-            };
-            text = templates[random.nextInt(templates.length)];
+            List<LogEventCatalog> pool = logEventCatalogRepository.findBySkillCategoryIn(
+                    List.of("General", skillName)
+            );
+
+            if (pool.isEmpty()) {
+                pool = logEventCatalogRepository.findAll();
+            }
+
+            LogEventCatalog picked = pool.get(random.nextInt(pool.size()));
+
+            List<UserInventory> equipped = userInventoryRepository.findByUser_UserIdAndIsEquippedTrue(userId);
+            String outfitText = equipped.isEmpty()
+                    ? ""
+                    : " while wearing their " + equipped.get(random.nextInt(equipped.size())).getItem().getItemName();
+
+            String rendered = picked.getTemplateText()
+                    .replace("{username}", user.getUsername())
+                    .replace("{skill}", skillName)
+                    .replace("{level}", String.valueOf(level))
+                    .replace("{outfit}", outfitText);
+
+            VirtualWorldLog saved = saveLog(user, rendered, picked.isNotable());
+            return new WorldLogResponse(saved.getLogId(), saved.getLogText(), saved.isNotable(), saved.getGeneratedAt());
         }
 
-        VirtualWorldLog saved = saveLog(user, text);
-        return new WorldLogResponse(saved.getLogId(), saved.getLogText(), saved.getGeneratedAt());
-    }
-
-    public List<WorldLogResponse> getRecentLogs(Long userId) {
-        List<VirtualWorldLog> logs = virtualWorldLogRepository.findTop20ByUser_UserIdOrderByGeneratedAtDesc(userId);
-        if (logs.isEmpty()) {
-            return List.of(generatePassiveAmbientLog(userId));
+        public List<WorldLogResponse> getRecentLogs(Long userId) {
+            List<VirtualWorldLog> logs = virtualWorldLogRepository.findTop20ByUser_UserIdOrderByGeneratedAtDesc(userId);
+            if (logs.isEmpty()) {
+                return List.of(pullRandomCatalogLog(userId, null));
+            }
+            return logs.stream()
+                    .map(l -> new WorldLogResponse(l.getLogId(), l.getLogText(), l.isNotable(), l.getGeneratedAt()))
+                    .toList();
         }
-        return logs.stream()
-                .map(l -> new WorldLogResponse(l.getLogId(), l.getLogText(), l.getGeneratedAt()))
-                .toList();
-    }
 
-    private VirtualWorldLog saveLog(User user, String text) {
+    private VirtualWorldLog saveLog(User user, String text, boolean notable) {
         VirtualWorldLog log = new VirtualWorldLog();
         log.setUser(user);
         log.setLogText(text);
+        log.setNotable(notable);
         return virtualWorldLogRepository.save(log);
     }
 
