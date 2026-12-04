@@ -14,6 +14,9 @@ export const getVirtualWorldLogs = (userId) => {
   return axios.get(`${API_URL}/logs/${userId}`);
 };
 
-export const generateVirtualWorldLog = (userId) => {
-  return axios.post(`${API_URL}/logs/${userId}/generate`);
+export const generateVirtualWorldLog = (userId, skillName = null) => {
+  return axios.post(`${API_URL}/logs/${userId}/generate`, null, {
+    params: skillName ? { skillName } : {}
+  });
 };
+

@@ -1,19 +1,65 @@
 import { useEffect, useState } from 'react';
 import { getUserSkills, completeFocusSession, cancelFocusSession } from '../api/focusApi';
 import { getUserProfile } from '../api/profileApi';
+import { getVirtualWorldLogs, generateVirtualWorldLog } from '../api/worldApi';
 import PostSessionModal from '../components/PostSessionModal';
 import SpotifyWidget from '../components/SpotifyWidget';
+
+function buildSessionSchedule(totalMins, shouldSkipBreaks, customSeconds = null) {
+  if (customSeconds !== null) {
+    return [{ type: 'focus', label: 'Focus Period', seconds: customSeconds }];
+  }
+
+  if (totalMins < 30 || shouldSkipBreaks) {
+    return [{ type: 'focus', label: 'Focus Period', seconds: totalMins * 60 }];
+  }
+
+  const focusChunks = [];
+  if (totalMins <= 60) {
+    const first = Math.min(30, Math.round((totalMins * 2) / 3));
+    focusChunks.push(first, totalMins - first);
+  } else {
+    let remaining = totalMins;
+    while (remaining > 0) {
+      const chunk = Math.min(30, remaining);
+      focusChunks.push(chunk);
+      remaining -= chunk;
+    }
+  }
+
+  const totalPeriods = focusChunks.length;
+  const schedule = [];
+
+  focusChunks.forEach((mins, idx) => {
+    schedule.push({
+      type: 'focus',
+      label: `Focus Period (${idx + 1}/${totalPeriods})`,
+      seconds: mins * 60
+    });
+    if (idx < totalPeriods - 1) {
+      schedule.push({
+        type: 'break',
+        label: `Break Time (${idx + 1}/${totalPeriods - 1})`,
+        seconds: 5 * 60
+      });
+    }
+  });
+
+  return schedule;
+}
 
 export default function FocusModePage({ user, onNavigateToCommunity }) {
   const [skills, setSkills] = useState([]);
   const [selectedSkillId, setSelectedSkillId] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(25);
   const [customMinutes, setCustomMinutes] = useState('');
+  const [skipBreaks, setSkipBreaks] = useState(false);
+
+  const [schedule, setSchedule] = useState([]);
+  const [phaseIndex, setPhaseIndex] = useState(0);
   const [totalDurationSeconds, setTotalDurationSeconds] = useState(25 * 60);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
 
-  // sessionActive = switches UI to Focus Period + Tasks view
-  // isRunning = controls whether the countdown is actively ticking (Play / Pause)
   const [sessionActive, setSessionActive] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [showSessionControls, setShowSessionControls] = useState(false);
@@ -23,9 +69,18 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
   const [totalFocusMinutes, setTotalFocusMinutes] = useState(0);
   const [streakCount, setStreakCount] = useState(0);
 
-  // Tasks state for active session
   const [tasks, setTasks] = useState([]);
   const [newTaskText, setNewTaskText] = useState('');
+
+  const [showLogbook, setShowLogbook] = useState(false);
+  const [notableOnly, setNotableOnly] = useState(false);
+  const [logs, setLogs] = useState([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [pullingLog, setPullingLog] = useState(false);
+
+  const currentPhase = schedule[phaseIndex] || null;
+  const nextPhase = schedule[phaseIndex + 1] || null;
+  const activeSkill = skills.find((s) => s.skillId === Number(selectedSkillId));
 
   const loadDashboardData = async () => {
     try {
@@ -44,15 +99,53 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
     }
   };
 
+  const loadLogs = async () => {
+    setLogsLoading(true);
+    try {
+      const res = await getVirtualWorldLogs(user.userId);
+      setLogs(res.data || []);
+    } catch (err) {
+      console.error('Failed to load logbook:', err);
+    } finally {
+      setLogsLoading(false);
+    }
+  };
+
+  const handlePullCatalogLog = async () => {
+    setPullingLog(true);
+    try {
+      const currentSkillName = activeSkill?.skillName || null;
+      const res = await generateVirtualWorldLog(user.userId, currentSkillName);
+      setLogs((prev) => [res.data, ...prev]);
+    } catch (err) {
+      console.error('Failed to pull catalog log:', err);
+    } finally {
+      setPullingLog(false);
+    }
+  };
+
   useEffect(() => {
     loadDashboardData();
   }, [user.userId]);
 
   useEffect(() => {
+    if (showLogbook) {
+      loadLogs();
+    }
+  }, [showLogbook, user.userId]);
+
+  useEffect(() => {
     if (!sessionActive || !isRunning) return;
 
     if (secondsLeft <= 0) {
-      handleSessionComplete();
+      if (phaseIndex < schedule.length - 1) {
+        const nextIdx = phaseIndex + 1;
+        setPhaseIndex(nextIdx);
+        setTotalDurationSeconds(schedule[nextIdx].seconds);
+        setSecondsLeft(schedule[nextIdx].seconds);
+      } else {
+        handleSessionComplete();
+      }
       return;
     }
 
@@ -61,7 +154,15 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [sessionActive, isRunning, secondsLeft]);
+  }, [sessionActive, isRunning, secondsLeft, phaseIndex, schedule]);
+
+  useEffect(() => {
+    if (!isRunning) return;
+    const interval = setInterval(() => {
+      handlePullCatalogLog();
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [isRunning, activeSkill]);
 
   const handleSelectPreset = (mins) => {
     setDurationMinutes(mins);
@@ -79,20 +180,35 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
 
   const handleStart = (customSeconds = null) => {
     const validMins = Math.max(1, Number(durationMinutes) || 25);
-    const secs = customSeconds !== null ? customSeconds : validMins * 60;
+    const newSchedule = buildSessionSchedule(validMins, skipBreaks, customSeconds);
+
     setDurationMinutes(validMins);
+    setSchedule(newSchedule);
+    setPhaseIndex(0);
+    setTotalDurationSeconds(newSchedule[0].seconds);
+    setSecondsLeft(newSchedule[0].seconds);
+
     setReward(null);
     setStatusMessage('');
-    setTotalDurationSeconds(secs);
-    setSecondsLeft(secs);
     setShowSessionControls(false);
     setSessionActive(true);
+    setIsRunning(true);
+  };
+
+  const handleSkipCurrentBreak = () => {
+    if (currentPhase?.type !== 'break' || !nextPhase) return;
+    const nextIdx = phaseIndex + 1;
+    setPhaseIndex(nextIdx);
+    setTotalDurationSeconds(schedule[nextIdx].seconds);
+    setSecondsLeft(schedule[nextIdx].seconds);
     setIsRunning(true);
   };
 
   const handleSessionComplete = async () => {
     setIsRunning(false);
     setSessionActive(false);
+    setSchedule([]);
+    setPhaseIndex(0);
     try {
       const res = await completeFocusSession(user.userId, Number(selectedSkillId), durationMinutes);
       setReward(res.data);
@@ -110,6 +226,8 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
   const handleGiveUp = async () => {
     setIsRunning(false);
     setSessionActive(false);
+    setSchedule([]);
+    setPhaseIndex(0);
     setSecondsLeft(durationMinutes * 60);
     try {
       await cancelFocusSession(user.userId, Number(selectedSkillId), durationMinutes);
@@ -156,10 +274,42 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
     return `${hrs} ${hrs === '1' ? 'hour' : 'hours'}`;
   };
 
-  const activeSkill = skills.find((s) => s.skillId === Number(selectedSkillId));
+  const formatLogTime = (isoString) => {
+    if (!isoString) return '--:--';
+    const d = new Date(isoString);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  };
+
+  const isNotableLog = (entry) => {
+    if (typeof entry.notable === 'boolean') return entry.notable;
+    const lower = (entry.logText || '').toLowerCase();
+    return (
+      lower.includes('(+') ||
+      lower.includes('put on') ||
+      lower.includes('level') ||
+      lower.includes('unlocked') ||
+      lower.includes('completed')
+    );
+  };
+
+  const displayedLogs = notableOnly ? logs.filter((l) => isNotableLog(l)) : logs;
+
   const actionProgressPercent = sessionActive
     ? Math.min(100, Math.round(((totalDurationSeconds - secondsLeft) / totalDurationSeconds) * 100))
     : 50;
+
+  const previewSchedule = buildSessionSchedule(durationMinutes, skipBreaks);
+  const previewText = previewSchedule
+    .map((p) => `${Math.round(p.seconds / 60)}m ${p.type === 'break' ? 'break' : 'focus'}`)
+    .join(' → ');
+
+  const getUpNextLabel = () => {
+    if (!nextPhase) return 'Up next: Session complete';
+    const mins = Math.round(nextPhase.seconds / 60);
+    return nextPhase.type === 'break'
+      ? `Up next: ${mins} min break`
+      : `Up next: ${mins} min focus`;
+  };
 
   return (
     <div style={styles.page}>
@@ -191,276 +341,378 @@ export default function FocusModePage({ user, onNavigateToCommunity }) {
                 <path d="M0,155 Q70,100 140,150 T280,135 T440,155 T600,130 T760,140 L800,150 L800,180 L0,180 Z" fill="#84a900" />
               </svg>
 
+              {/* Bottom-right Replay / Logbook Toggle Button */}
               <button
                 type="button"
-                onClick={() => (sessionActive ? handleGiveUp() : setShowSessionControls((p) => !p))}
-                title={sessionActive ? 'End Session' : 'Quick Start Session'}
-                style={styles.artPlayBtn}
+                onClick={() => setShowLogbook((prev) => !prev)}
+                title={showLogbook ? 'Back to Focus Dashboard' : 'Open Logbook'}
+                style={{
+                  ...styles.artPlayBtn,
+                  backgroundColor: showLogbook ? '#fef08a' : 'rgba(255,255,255,0.8)'
+                }}
               >
-                {sessionActive ? '■' : '↻'}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111827" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <polyline points="21 3 21 9 15 9" />
+                  <polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="#111827" stroke="none" />
+                </svg>
               </button>
             </div>
           </div>
         </div>
 
-        {/* 2. Current Action Card */}
-        <div style={styles.card}>
-          <div style={styles.cardHeader}>Current Action</div>
-          <div style={styles.actionBody}>
-            <div style={styles.actionText}>
-              {sessionActive
-                ? isRunning
-                  ? `Focusing on ${activeSkill?.skillName || 'Skill'}....`
-                  : `Paused (${activeSkill?.skillName || 'Skill'})`
-                : 'Walking through the forest....'}
+        {/* Logbook View */}
+        {showLogbook && (
+          <div style={styles.card}>
+            <div style={styles.logbookHeader}>
+              <button
+                type="button"
+                onClick={() => setNotableOnly((prev) => !prev)}
+                style={{
+                  ...styles.notableBtn,
+                  backgroundColor: notableOnly ? '#fef08a' : '#ffffff',
+                  borderColor: notableOnly ? '#eab308' : '#e5e7eb',
+                  fontWeight: notableOnly ? '600' : '500'
+                }}
+              >
+                Notable Events
+              </button>
+              <span>Logbook</span>
+              <button
+                type="button"
+                onClick={handlePullCatalogLog}
+                disabled={pullingLog}
+                style={styles.pullLogBtn}
+              >
+                {pullingLog ? '...' : '+ Check Villager'}
+              </button>
             </div>
-            <div style={styles.progressTrack}>
-              <div style={{ ...styles.progressFill, width: `${actionProgressPercent}%` }} />
-            </div>
-            {statusMessage && <div style={styles.warningText}>{statusMessage}</div>}
-          </div>
-        </div>
 
-        {/* 3. Middle Row: Stats OR Focus Period (Left) + Spotify (Right) */}
-        <div style={styles.middleGrid}>
-          {!sessionActive ? (
-            /* Idle: Stats Card */
-            <div style={styles.card}>
-              <div style={styles.cardHeader}>Stats</div>
-              <div style={styles.statsBody}>
-                <div style={styles.statsGrid}>
-                  {skills.map((skill) => {
-                    const pct = Math.min(100, Math.round((skill.currentExp / skill.expToNextLevel) * 100));
-                    const isSelected = Number(selectedSkillId) === skill.skillId;
-                    return (
-                      <div
-                        key={skill.skillId}
-                        onClick={() => setSelectedSkillId(skill.skillId)}
-                        title="Click to select this skill for your next session"
-                        style={{
-                          ...styles.statRow,
-                          backgroundColor: isSelected ? '#fef9c3' : 'transparent',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        <span style={styles.skillName}>{skill.skillName}</span>
-                        <div style={styles.miniTrack}>
-                          <div style={{ ...styles.miniFill, width: `${Math.max(pct, 6)}%` }} />
+            <div style={styles.logbookBody}>
+              {logsLoading ? (
+                <div style={styles.logEmpty}>Loading entries...</div>
+              ) : displayedLogs.length === 0 ? (
+                <div style={styles.logEmpty}>
+                  {notableOnly
+                    ? 'No notable events yet. Complete a focus session or equip an item!'
+                    : 'No logbook entries yet.'}
+                </div>
+              ) : (
+                displayedLogs.map((entry) => (
+                  <div key={entry.logId} style={styles.logRow}>
+                    <span style={styles.logTime}>{formatLogTime(entry.generatedAt)}</span>
+                    <span style={styles.logText}>{entry.logText}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Main Dashboard Sections (kept mounted so timer & Spotify stay active) */}
+        <div style={{ display: showLogbook ? 'none' : 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* 2. Current Action Card */}
+          <div style={styles.card}>
+            <div style={styles.cardHeader}>Current Action</div>
+            <div style={styles.actionBody}>
+              <div style={styles.actionText}>
+                {sessionActive
+                  ? currentPhase?.type === 'break'
+                    ? isRunning
+                      ? 'Taking a short break....'
+                      : 'Break paused'
+                    : isRunning
+                      ? `Focusing on ${activeSkill?.skillName || 'Skill'}....`
+                      : `Paused (${activeSkill?.skillName || 'Skill'})`
+                  : 'Walking through the forest....'}
+              </div>
+              <div style={styles.progressTrack}>
+                <div
+                  style={{
+                    ...styles.progressFill,
+                    width: `${actionProgressPercent}%`,
+                    backgroundColor: currentPhase?.type === 'break' ? '#86efac' : '#fcd34d'
+                  }}
+                />
+              </div>
+              {statusMessage && <div style={styles.warningText}>{statusMessage}</div>}
+            </div>
+          </div>
+
+          {/* 3. Middle Row: Stats OR Focus Period (Left) + Spotify (Right) */}
+          <div style={styles.middleGrid}>
+            {!sessionActive ? (
+              /* Idle: Stats Card */
+              <div style={styles.card}>
+                <div style={styles.cardHeader}>Stats</div>
+                <div style={styles.statsBody}>
+                  <div style={styles.statsGrid}>
+                    {skills.map((skill) => {
+                      const pct = Math.min(100, Math.round((skill.currentExp / skill.expToNextLevel) * 100));
+                      const isSelected = Number(selectedSkillId) === skill.skillId;
+                      return (
+                        <div
+                          key={skill.skillId}
+                          onClick={() => setSelectedSkillId(skill.skillId)}
+                          title="Click to select this skill for your next session"
+                          style={{
+                            ...styles.statRow,
+                            backgroundColor: isSelected ? '#fef9c3' : 'transparent',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <span style={styles.skillName}>{skill.skillName}</span>
+                          <div style={styles.miniTrack}>
+                            <div style={{ ...styles.miniFill, width: `${Math.max(pct, 6)}%` }} />
+                          </div>
+                          <span style={styles.lvlText}>Lvl {skill.currentLevel}</span>
                         </div>
-                        <span style={styles.lvlText}>Lvl {skill.currentLevel}</span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : (
-            /* Active Session: Focus Period Card */
-            <div style={styles.card}>
-              <div style={styles.cardHeader}>Focus Period</div>
-              <div style={styles.focusPeriodBody}>
-                {/* Circular Tick-Mark Clock */}
-                <div style={styles.clockContainer}>
-                  <svg viewBox="0 0 200 200" style={styles.clockSvg}>
-                    <circle cx="100" cy="100" r="92" fill="none" stroke="#111827" strokeWidth="2.5" />
-                    {Array.from({ length: 60 }).map((_, i) => {
-                      const angle = i * 6;
-                      const isCardinal = i % 15 === 0;
-                      if (isCardinal) {
+            ) : (
+              /* Active Session: Focus Period / Break Card */
+              <div style={styles.card}>
+                <div style={styles.cardHeader}>{currentPhase?.label || 'Focus Period'}</div>
+                <div style={styles.focusPeriodBody}>
+                  {/* Circular Tick-Mark Clock */}
+                  <div style={styles.clockContainer}>
+                    <svg viewBox="0 0 200 200" style={styles.clockSvg}>
+                      <circle cx="100" cy="100" r="92" fill="none" stroke="#111827" strokeWidth="2.5" />
+                      {Array.from({ length: 60 }).map((_, i) => {
+                        const angle = i * 6;
+                        const isCardinal = i % 15 === 0;
+                        if (isCardinal) {
+                          return (
+                            <polygon
+                              key={i}
+                              points="100,12 96,20 104,20"
+                              fill="#111827"
+                              transform={`rotate(${angle} 100 100)`}
+                            />
+                          );
+                        }
                         return (
-                          <polygon
+                          <line
                             key={i}
-                            points="100,12 96,20 104,20"
-                            fill="#111827"
+                            x1="100"
+                            y1="12"
+                            x2="100"
+                            y2={i % 5 === 0 ? '18' : '16'}
+                            stroke="#111827"
+                            strokeWidth={i % 5 === 0 ? '2' : '1.2'}
                             transform={`rotate(${angle} 100 100)`}
                           />
                         );
-                      }
-                      return (
-                        <line
-                          key={i}
-                          x1="100"
-                          y1="12"
-                          x2="100"
-                          y2={i % 5 === 0 ? '18' : '16'}
-                          stroke="#111827"
-                          strokeWidth={i % 5 === 0 ? '2' : '1.2'}
-                          transform={`rotate(${angle} 100 100)`}
+                      })}
+                    </svg>
+                    <div style={styles.clockTimeText}>{formatClockLabel(secondsLeft)}</div>
+                  </div>
+
+                  {/* Right Controls */}
+                  <div style={styles.focusControls}>
+                    <button
+                      type="button"
+                      onClick={() => setIsRunning((prev) => !prev)}
+                      style={styles.controlRowBtn}
+                    >
+                      <span style={styles.controlCircleIcon}>{isRunning ? '❚❚' : '▶'}</span>
+                      <span>{isRunning ? 'Pause' : 'Play'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleResetTimer}
+                      style={styles.controlRowBtn}
+                    >
+                      <span style={styles.controlCircleIcon}>↺</span>
+                      <span>Reset</span>
+                    </button>
+
+                    {currentPhase?.type === 'break' && (
+                      <button
+                        type="button"
+                        onClick={handleSkipCurrentBreak}
+                        style={styles.skipBreakBtn}
+                      >
+                        Skip Break →
+                      </button>
+                    )}
+
+                    <div style={styles.upNextText}>{getUpNextLabel()}</div>
+
+                    <button
+                      type="button"
+                      onClick={handleGiveUp}
+                      style={styles.subtleGiveUpBtn}
+                    >
+                      Give Up (Forfeit EXP)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Spotify Card (Always Mounted) */}
+            <div style={styles.card}>
+              <div style={styles.cardHeader}>Spotify</div>
+              <div style={{ padding: '0.75rem', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                <SpotifyWidget isRunning={isRunning} />
+              </div>
+            </div>
+          </div>
+
+          {/* 4 & 5. Idle Bottom (Start Session + Metrics) OR Active Bottom (Tasks Card) */}
+          {!sessionActive ? (
+            <>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowSessionControls((prev) => !prev)}
+                  style={styles.startBarBtn}
+                >
+                  Start Session {activeSkill ? `(${activeSkill.skillName} • ${durationMinutes}m)` : ''}
+                </button>
+
+                {showSessionControls && (
+                  <div style={styles.sessionDrawer}>
+                    <div style={styles.drawerTop}>
+                      <div style={styles.drawerRow}>
+                        <span style={{ fontSize: '0.85rem', color: '#4b5563', fontWeight: '600' }}>Duration:</span>
+                        {[15, 25, 30, 45, 60].map((mins) => (
+                          <button
+                            key={mins}
+                            type="button"
+                            onClick={() => handleSelectPreset(mins)}
+                            style={{
+                              ...styles.presetPill,
+                              backgroundColor: durationMinutes === mins && !customMinutes ? '#facc15' : '#ffffff',
+                              fontWeight: durationMinutes === mins && !customMinutes ? '700' : '500'
+                            }}
+                          >
+                            {mins}m
+                          </button>
+                        ))}
+                        <div style={styles.customInputWrap}>
+                          <input
+                            type="number"
+                            min="1"
+                            max="300"
+                            value={customMinutes}
+                            onChange={handleCustomChange}
+                            placeholder="Custom"
+                            style={styles.customInput}
+                          />
+                          <span style={{ fontSize: '0.8rem', color: '#6b7280' }}>min</span>
+                        </div>
+                      </div>
+
+                      <div style={styles.drawerRow}>
+                        <button type="button" onClick={() => handleStart()} style={styles.confirmStartBtn}>
+                          Begin Focus (+{durationMinutes * 10} EXP)
+                        </button>
+                        <button type="button" onClick={() => handleStart(5)} style={styles.demoBtn}>
+                          5s Demo
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Break Preview & Skip Breaks Option */}
+                    <div style={styles.breakOptionRow}>
+                      <label style={styles.skipLabel}>
+                        <input
+                          type="checkbox"
+                          checked={skipBreaks}
+                          onChange={(e) => setSkipBreaks(e.target.checked)}
+                          disabled={durationMinutes < 30}
                         />
-                      );
-                    })}
-                  </svg>
-                  <div style={styles.clockTimeText}>{formatClockLabel(secondsLeft)}</div>
+                        <span>Skip breaks</span>
+                      </label>
+                      <span style={styles.breakPreviewText}>
+                        {durationMinutes < 30
+                          ? 'No breaks for sessions under 30m'
+                          : skipBreaks
+                            ? `1 continuous ${durationMinutes}m focus period`
+                            : `Schedule: ${previewText}`}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div style={styles.bottomGrid}>
+                <div style={styles.card}>
+                  <div style={styles.cardHeader}>Total Time Spent</div>
+                  <div style={styles.bigMetricBody}>
+                    <span style={styles.bigMetricText}>{formatTotalHours(totalFocusMinutes)}</span>
+                  </div>
                 </div>
 
-                {/* Right Controls: Play/Pause, Reset, Up Next, Give Up */}
-                <div style={styles.focusControls}>
-                  <button
-                    type="button"
-                    onClick={() => setIsRunning((prev) => !prev)}
-                    style={styles.controlRowBtn}
-                  >
-                    <span style={styles.controlCircleIcon}>{isRunning ? '❚❚' : '▶'}</span>
-                    <span>{isRunning ? 'Pause' : 'Play'}</span>
-                  </button>
+                <div style={styles.card}>
+                  <div style={styles.cardHeader}>Streak</div>
+                  <div style={styles.bigMetricBody}>
+                    <span style={styles.bigMetricText}>{streakCount} 🔥</span>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : (
+            /* Active Session: Tasks Card */
+            <div style={styles.card}>
+              <div style={styles.cardHeader}>Tasks</div>
+              <div style={styles.tasksBody}>
+                <form onSubmit={handleAddTask} style={styles.addTaskForm}>
+                  <span style={styles.taskPlaceholderBox} />
+                  <input
+                    type="text"
+                    value={newTaskText}
+                    onChange={(e) => setNewTaskText(e.target.value)}
+                    placeholder="Add task"
+                    style={styles.addTaskInput}
+                  />
+                  {newTaskText.trim() && (
+                    <button type="submit" style={styles.addTaskBtn}>
+                      Add
+                    </button>
+                  )}
+                </form>
 
-                  <button
-                    type="button"
-                    onClick={handleResetTimer}
-                    style={styles.controlRowBtn}
-                  >
-                    <span style={styles.controlCircleIcon}>↺</span>
-                    <span>Reset</span>
-                  </button>
-
-                  <div style={styles.upNextText}>Up next: 5 min break</div>
-
-                  <button
-                    type="button"
-                    onClick={handleGiveUp}
-                    style={styles.subtleGiveUpBtn}
-                  >
-                    Give Up (Forfeit EXP)
-                  </button>
+                <div style={styles.taskList}>
+                  {tasks.map((task) => (
+                    <div key={task.id} style={styles.taskItem}>
+                      <label style={styles.taskLabel}>
+                        <input
+                          type="checkbox"
+                          checked={task.done}
+                          onChange={() => toggleTask(task.id)}
+                          style={styles.taskCheckbox}
+                        />
+                        <span
+                          style={{
+                            textDecoration: task.done ? 'line-through' : 'none',
+                            color: task.done ? '#9ca3af' : '#374151'
+                          }}
+                        >
+                          {task.text}
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => deleteTask(task.id)}
+                        style={styles.deleteTaskBtn}
+                        title="Remove task"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
           )}
-
-          {/* Spotify Card (Always Mounted) */}
-          <div style={styles.card}>
-            <div style={styles.cardHeader}>Spotify</div>
-            <div style={{ padding: '0.75rem', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-              <SpotifyWidget isRunning={isRunning} />
-            </div>
-          </div>
         </div>
-
-        {/* 4 & 5. Idle Bottom (Start Session + Metrics) OR Active Bottom (Tasks Card) */}
-        {!sessionActive ? (
-          <>
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowSessionControls((prev) => !prev)}
-                style={styles.startBarBtn}
-              >
-                Start Session {activeSkill ? `(${activeSkill.skillName} • ${durationMinutes}m)` : ''}
-              </button>
-
-              {showSessionControls && (
-                <div style={styles.sessionDrawer}>
-                  <div style={styles.drawerRow}>
-                    <span style={{ fontSize: '0.85rem', color: '#4b5563', fontWeight: '600' }}>Duration:</span>
-                    {[15, 25, 45, 60].map((mins) => (
-                      <button
-                        key={mins}
-                        type="button"
-                        onClick={() => handleSelectPreset(mins)}
-                        style={{
-                          ...styles.presetPill,
-                          backgroundColor: durationMinutes === mins && !customMinutes ? '#facc15' : '#ffffff',
-                          fontWeight: durationMinutes === mins && !customMinutes ? '700' : '500'
-                        }}
-                      >
-                        {mins}m
-                      </button>
-                    ))}
-                    <div style={styles.customInputWrap}>
-                      <input
-                        type="number"
-                        min="1"
-                        max="300"
-                        value={customMinutes}
-                        onChange={handleCustomChange}
-                        placeholder="Custom"
-                        style={styles.customInput}
-                      />
-                      <span style={{ fontSize: '0.8rem', color: '#6b7280' }}>min</span>
-                    </div>
-                  </div>
-                  <div style={styles.drawerRow}>
-                    <button type="button" onClick={() => handleStart()} style={styles.confirmStartBtn}>
-                      Begin Focus (+{durationMinutes * 10} EXP)
-                    </button>
-                    <button type="button" onClick={() => handleStart(5)} style={styles.demoBtn}>
-                      5s Demo
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div style={styles.bottomGrid}>
-              <div style={styles.card}>
-                <div style={styles.cardHeader}>Total Time Spent</div>
-                <div style={styles.bigMetricBody}>
-                  <span style={styles.bigMetricText}>{formatTotalHours(totalFocusMinutes)}</span>
-                </div>
-              </div>
-
-              <div style={styles.card}>
-                <div style={styles.cardHeader}>Streak</div>
-                <div style={styles.bigMetricBody}>
-                  <span style={styles.bigMetricText}>{streakCount} 🔥</span>
-                </div>
-              </div>
-            </div>
-          </>
-        ) : (
-          /* Active Session: Tasks Card */
-          <div style={styles.card}>
-            <div style={styles.cardHeader}>Tasks</div>
-            <div style={styles.tasksBody}>
-              <form onSubmit={handleAddTask} style={styles.addTaskForm}>
-                <span style={styles.taskPlaceholderBox} />
-                <input
-                  type="text"
-                  value={newTaskText}
-                  onChange={(e) => setNewTaskText(e.target.value)}
-                  placeholder="Add task"
-                  style={styles.addTaskInput}
-                />
-                {newTaskText.trim() && (
-                  <button type="submit" style={styles.addTaskBtn}>
-                    Add
-                  </button>
-                )}
-              </form>
-
-              <div style={styles.taskList}>
-                {tasks.map((task) => (
-                  <div key={task.id} style={styles.taskItem}>
-                    <label style={styles.taskLabel}>
-                      <input
-                        type="checkbox"
-                        checked={task.done}
-                        onChange={() => toggleTask(task.id)}
-                        style={styles.taskCheckbox}
-                      />
-                      <span
-                        style={{
-                          textDecoration: task.done ? 'line-through' : 'none',
-                          color: task.done ? '#9ca3af' : '#374151'
-                        }}
-                      >
-                        {task.text}
-                      </span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => deleteTask(task.id)}
-                      style={styles.deleteTaskBtn}
-                      title="Remove task"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Post-Session Proof & Loot Modal */}
@@ -536,7 +788,7 @@ const styles = {
     height: '32px',
     borderRadius: '50%',
     border: '2px solid #111827',
-    backgroundColor: 'rgba(255,255,255,0.75)',
+    backgroundColor: 'rgba(255,255,255,0.8)',
     color: '#111827',
     fontSize: '0.95rem',
     fontWeight: 'bold',
@@ -544,6 +796,73 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  logbookHeader: {
+    position: 'relative',
+    backgroundColor: '#eeeeee',
+    padding: '0.55rem 1rem',
+    textAlign: 'center',
+    fontSize: '0.94rem',
+    fontWeight: '500',
+    color: '#374151',
+    borderBottom: '1px solid #e5e7eb',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  notableBtn: {
+    position: 'absolute',
+    left: '12px',
+    padding: '0.2rem 0.65rem',
+    borderRadius: '999px',
+    border: '1px solid #e5e7eb',
+    fontSize: '0.78rem',
+    color: '#374151',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease'
+  },
+  pullLogBtn: {
+    position: 'absolute',
+    right: '12px',
+    padding: '0.2rem 0.65rem',
+    borderRadius: '999px',
+    border: '1px solid #d1d5db',
+    backgroundColor: '#ffffff',
+    fontSize: '0.78rem',
+    fontWeight: '500',
+    color: '#374151',
+    cursor: 'pointer'
+  },
+  logbookBody: {
+    padding: '1.35rem 1.25rem',
+    minHeight: '520px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1rem'
+  },
+  logRow: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '1.5rem',
+    fontSize: '0.92rem',
+    lineHeight: 1.45,
+    color: '#374151'
+  },
+  logTime: {
+    color: '#4b5563',
+    fontVariantNumeric: 'tabular-nums',
+    minWidth: '46px',
+    flexShrink: 0
+  },
+  logText: {
+    flex: 1,
+    textAlign: 'left'
+  },
+  logEmpty: {
+    color: '#9ca3af',
+    fontSize: '0.9rem',
+    textAlign: 'center',
+    marginTop: '2rem'
   },
   actionBody: {
     padding: '0.65rem 1.25rem 0.9rem',
@@ -625,7 +944,6 @@ const styles = {
     minWidth: '32px',
     textAlign: 'right'
   },
-  // Focus Period (Active Session)
   focusPeriodBody: {
     flex: 1,
     padding: '1.25rem 2rem',
@@ -659,7 +977,7 @@ const styles = {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'flex-start',
-    gap: '0.85rem'
+    gap: '0.75rem'
   },
   controlRowBtn: {
     display: 'flex',
@@ -684,10 +1002,20 @@ const styles = {
     justifyContent: 'center',
     fontSize: '0.9rem'
   },
+  skipBreakBtn: {
+    padding: '0.35rem 0.75rem',
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    backgroundColor: '#ffffff',
+    color: '#374151',
+    fontSize: '0.82rem',
+    fontWeight: '600',
+    cursor: 'pointer'
+  },
   upNextText: {
     fontSize: '0.88rem',
     color: '#4b5563',
-    marginTop: '0.2rem'
+    marginTop: '0.15rem'
   },
   subtleGiveUpBtn: {
     background: 'none',
@@ -698,7 +1026,6 @@ const styles = {
     cursor: 'pointer',
     textDecoration: 'underline'
   },
-  // Start Session Bar & Drawer
   startBarBtn: {
     width: '100%',
     padding: '0.65rem 1rem',
@@ -712,10 +1039,15 @@ const styles = {
   },
   sessionDrawer: {
     marginTop: '0.5rem',
-    padding: '0.75rem 1rem',
+    padding: '0.85rem 1rem',
     backgroundColor: '#f9fafb',
     border: '1px solid #e5e7eb',
     borderRadius: '10px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.65rem'
+  },
+  drawerTop: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -770,7 +1102,27 @@ const styles = {
     fontSize: '0.82rem',
     cursor: 'pointer'
   },
-  // Idle Bottom Metrics
+  breakOptionRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: '0.5rem',
+    paddingTop: '0.5rem',
+    borderTop: '1px solid #e5e7eb',
+    fontSize: '0.82rem',
+    color: '#4b5563'
+  },
+  skipLabel: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    cursor: 'pointer',
+    fontWeight: '500'
+  },
+  breakPreviewText: {
+    color: '#6b7280'
+  },
   bottomGrid: {
     display: 'grid',
     gridTemplateColumns: '1fr 1fr',
@@ -789,7 +1141,6 @@ const styles = {
     fontWeight: '400',
     color: '#374151'
   },
-  // Active Session Tasks Card
   tasksBody: {
     padding: '1rem 1.25rem',
     minHeight: '200px',
